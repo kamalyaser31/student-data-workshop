@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ملف الطالب</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230E5B55'/%3E%3Ccircle cx='16' cy='12' r='5' fill='white'/%3E%3Cpath d='M7 26c1.5-5 5-7 9-7s7.5 2 9 7' fill='white'/%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Markazi+Text:wght@400;600&family=Reem+Kufi:wght@500;700&display=swap" rel="stylesheet">
+  <script src="https://cdn.tailwindcss.com/3.4.5"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            paper: '#F6F8F7', ink: '#16302D', mushaf: '#0E5B55', mushafdark: '#0A4440',
+            ochre: '#8A5A12', rule: '#D3DDDA', muted: '#4B5C59', wash: '#E4EEEB',
+          },
+          fontFamily: { body: ['"Markazi Text"', 'serif'], kufi: ['"Reem Kufi"', 'sans-serif'] },
+        },
+      },
+    };
+  </script>
+  <style>
+    [x-cloak] { display: none !important; }
+    :focus-visible { outline: 3px solid #8A5A12; outline-offset: 3px; }
+    input[type=checkbox] { accent-color: #0E5B55; width: 1.15rem; height: 1.15rem; }
+    /* Keep focused fields clear of the fixed bottom bar. */
+    html { scroll-padding-bottom: 6rem; scroll-padding-top: 1rem; }
+  </style>
+  <script>
+    // Each item: a plain label (text field), or {label, number}, {label, one: [...]} for a
+    // single choice, {label, many: [...]} for several choices, and an optional hint.
+    const SECTIONS = [
+      { title: 'المعلومات الأساسية', items: [
+        'الاسم الكامل', 'نطق الاسم الصحيح', 'الاسم المفضل', { label: 'العمر', number: true },
+        { label: 'الجنس', one: ['ذكر', 'أنثى'] }, 'الجنسية', 'الدولة', 'المدينة', 'المنطقة الزمنية',
+        'اللغة الأولى', 'اللغة الثانية', 'المرحلة الدراسية',
+        { label: 'نوع المدرسة', one: ['إسلامية', 'عامة', 'منزلية', 'كنسية'] },
+      ] },
+      { title: 'الخلفية التعليمية',
+        hint: 'معلومات إضافية لدراسة كل فرع من الدراسات الإسلامية في قسم «الجانب الإيماني والروحي».',
+        items: [
+          'مستوى القراءة بالعربية', 'سرعة القراءة', 'الدقة في النطق (الأخطاء)', 'مستوى الحفظ',
+          'آخر سورة حفظها', { label: 'عدد الأجزاء المحفوظة', number: true }, 'التمكن من التجويد',
+          'الخبرة السابقة في التجويد', 'أين تعلّم', 'المنهج أو الكتاب المستخدم', 'لغة الشرح المفضلة',
+          'المعلم المفضل ولماذا', 'المادة المفضلة ولماذا',
+        ] },
+      { title: 'الخلفية اللغوية والثقافية', items: [
+        'اللغة المستخدمة في التفاعل مع المعلم', 'وجود لهجة أو لكنة تؤثر في النطق',
+        { label: 'الخلفية الثقافية العامة', one: ['عربية', 'غربية', 'مزدوجة'] },
+        { label: 'تعرّضه للغة العربية خارج الحصة', many: ['المنزل', 'المسجد', 'الأصدقاء'] },
+        'المفردات العربية التي يتقنها', 'تأثره بالمجتمع المحلي', 'الكلمات أو التعابير المفضلة',
+      ] },
+      { title: 'الجانب الإيماني والروحي', items: [
+        { label: 'علاقته بالقرآن', many: ['استماع', 'قراءة', 'حفظ', 'تدبر'] },
+        'السور المفضلة', 'أكثر آية يحبها', 'القارئ المفضل', 'أكثر اسم من أسماء الله يحبه',
+        'أكثر صفة للنبي ﷺ يحبها', 'أكثر صحابي متأثر به',
+        { label: 'علاقته بالعبادة', one: ['حب', 'التزام', 'عادة'] },
+        'الالتزام بالصلاة', 'الدعاء', 'الالتزام بالصيام', 'التأثر بالقصص القرآني',
+        'القدوة الدينية في حياته', 'المشاركة في أنشطة المسجد أو الحلقات',
+        { label: 'الدافع الروحي للتعلّم', many: ['حب القرآن', 'رضا الله', 'التفوق'] },
+      ] },
+      { title: 'السمات الذهنية والقدرات العقلية', items: [
+        { label: 'نمط التعلم', many: ['بصري', 'سمعي', 'حركي'] },
+        { label: 'الذكاء الغالب', many: ['لغوي', 'منطقي', 'بصري', 'حركي', 'موسيقي (أناشيد)', 'اجتماعي', 'ذاتي', 'طبيعي'] },
+        'سرعة الفهم', 'التفكير الإبداعي', 'مدى الفضول العقلي',
+        'الانتباه للتفاصيل والقدرة على التركيز', 'مدة الانتباه القصوى',
+        'القدرة على الربط بين المفاهيم', 'أسلوب حل المشكلات',
+      ] },
+      { title: 'الحالة النفسية والعاطفية', items: [
+        'مزاج الطالب العام',
+        { label: 'طريقة التعبير عن المشاعر', many: ['يتكلم', 'يصمت', 'يغضب'] },
+        { label: 'استجابته عند الخطأ', many: ['يحاول', 'ينسحب', 'يبرر'] },
+        'مدى الراحة أمام الكاميرا', 'مدى انفتاحه على الحوار', 'تقدير الذات', 'الحساسية للنقد',
+        'الانسجام مع المعلم', 'المشاعر تجاه التعلّم',
+      ] },
+      { title: 'السلوك والانضباط الذاتي داخل الحصة', items: [
+        'الالتزام بمواعيد الحصة', 'الجاهزية عند بدء الدرس', 'الميل للحركة الزائدة',
+        'التشتت أثناء الحصة', 'اختلاف التركيز أمام الشاشة مع الفقرات المختلفة', 'تقبّل التوجيه',
+        'ضبط النفس عند الخطأ', 'الالتزام بالتعليمات', 'التفاعل في الأنشطة', 'الاستجابة للأسئلة',
+        'الحماس عند النجاح', 'الانضباط عند الملل', 'استجابته للمكافآت أو التشجيع',
+        'الميل للمماطلة أو الاستعجال',
+      ] },
+      { title: 'الشخصية والدافعية', items: [
+        { label: 'الشخصية الغالبة', many: ['قيادي', 'خجول', 'اجتماعي', 'حساس', 'مرح', 'هادئ', 'متردد', 'فضولي'] },
+        'مدى الثقة بالنفس', 'حب التنافس', 'الإصرار', 'المرونة',
+        { label: 'ما الذي يحفزه', many: ['المدح', 'المسؤولية', 'المكافأة', 'الثناء', 'الشعور بالإنجاز'] },
+        { label: 'ما الذي يثبطه', many: ['النقد', 'المقارنة', 'الضغط', 'التجاهل'] },
+      ] },
+      { title: 'الاهتمامات والثقافة الشخصية', items: [
+        'كيف يقضي يومه؟', 'عدد ساعات الشاشة ونوع المحتوى', 'الهوايات المفضلة والتي يمارسها',
+        'الألعاب التي يحبها', { label: 'نوع الألعاب', many: ['إلكترونية', 'فردية', 'جماعية'] },
+        'الشخصيات الكرتونية المفضلة', 'اللون المفضل', 'الحيوان المفضل', 'الأكلة المفضلة',
+        'الرياضة المفضلة والتي يمارسها', 'اليوتيوبرز المفضلون', 'القنوات الإسلامية التي يتابعها',
+        'الأناشيد والكتب والقصص المفضلة', 'الكتب أو القصص التي يقرؤها', 'الأنشطة التي يستمتع بها',
+        'الأشخاص الذين يعدّهم قدوة',
+      ] },
+      { title: 'الحالة الأسرية والاجتماعية', items: [
+        { label: 'عدد الإخوة', number: true }, 'ترتيب الطالب بين إخوته', 'من يساعده في الدراسة',
+        'متابعة الأسرة ودعمها في التعلم', 'علاقة الطالب بوالديه',
+        { label: 'من يشرف على الحصص', one: ['الأب', 'الأم', 'لا أحد'] },
+        { label: 'استقرار الأسرة', one: ['مستقرة', 'منفصلة', 'مسافرة'] },
+        'علاقته بأصدقائه', 'هل لديه أصدقاء غير مسلمين؟', 'من الصديق المفضل ولماذا؟',
+        'علاقته بالمركز الإسلامي أو المسجد',
+      ] },
+      { title: 'الإنجازات والطموحات', items: [
+        { label: 'الإنجازات السابقة', hint: 'في القرآن، أو المدرسة، أو أنشطة أخرى' },
+        'الجوائز والشهادات', 'ما الذي يفخر به', 'هدفه الحالي في الحفظ أو التجويد',
+        'حلمه المستقبلي', 'الشخص الذي يتمنى أن يكون مثله', 'العوائق التي يخاف منها',
+        'طموحه العام في التعلم',
+      ] },
+      { title: 'التحديات والدعم المطلوب', items: [
+        { label: 'صعوبات التعلم', many: ['القراءة', 'الحفظ', 'الكتابة', 'النطق'] },
+        'ضعف التركيز', 'فرط الحركة', 'تأثره بالسكريات', 'بطء الفهم', 'ضعف الذاكرة',
+        'الخجل من المشاركة والخوف من الخطأ', 'انخفاض الدافعية', 'ضعف الدعم الأسري',
+        'الإرهاق أو قلة النوم', 'مشاكل وقت الحصة', 'حاجته إلى فترات راحة قصيرة',
+        'الحاجة إلى أنشطة تفاعلية', 'التشتت بالبيئة المحيطة', 'الحاجة إلى تكرار التعليمات',
+        'ضعف التواصل اللفظي', 'الحاجة إلى مكافآت مستمرة',
+      ] },
+    ];
+
+    function profile() {
+      const sections = SECTIONS.map((section, si) => ({
+        ...section,
+        id: `s${si + 1}`,
+        number: si + 1,
+        items: section.items.map((raw, ii) => {
+          const item = typeof raw === 'string' ? { label: raw } : { ...raw };
+          item.key = `f${si + 1}_${ii + 1}`;
+          item.kind = item.one ? 'one' : item.many ? 'many' : item.number ? 'number' : 'text';
+          return item;
+        }),
+      }));
+      const emptyValues = () => {
+        const values = {};
+        sections.forEach((s) => s.items.forEach((it) => {
+          values[it.key] = it.kind === 'many' ? [] : '';
+          if (it.one || it.many) values[`${it.key}_note`] = '';
+        }));
+        return values;
+      };
+
+      return {
+        sections,
+        open: {},
+        v: emptyValues(),
+        status: '',
+
+        init() {
+          window.addEventListener('beforeunload', (event) => {
+            if (this.anyFilled()) { event.preventDefault(); event.returnValue = ''; }
+          });
+        },
+        mainText(it) {
+          const value = this.v[it.key];
+          return Array.isArray(value) ? value.join('، ') : String(value).trim();
+        },
+        noteText(it) {
+          return it.one || it.many ? this.v[`${it.key}_note`].trim() : '';
+        },
+        isFilled(it) { return this.mainText(it) !== '' || this.noteText(it) !== ''; },
+        filledCount(s) { return s.items.filter((it) => this.isFilled(it)).length; },
+        anyFilled() { return this.sections.some((s) => this.filledCount(s) > 0); },
+        studentName() { return this.v.f1_1.trim(); },
+        announce(message) {
+          // Clear first so the same message is announced again by screen readers.
+          this.status = '';
+          setTimeout(() => { this.status = message; }, 50);
+        },
+        buildText() {
+          const lines = [`ملف الطالب: ${this.studentName() || 'بلا اسم'}`,
+            `التاريخ: ${new Date().toISOString().slice(0, 10)}`];
+          this.sections.forEach((s) => {
+            const filled = s.items.filter((it) => this.isFilled(it));
+            if (!filled.length) return;
+            lines.push('', `${s.number}. ${s.title}`);
+            filled.forEach((it) => {
+              const parts = [this.mainText(it), this.noteText(it) && `ملاحظة: ${this.noteText(it)}`]
+                .filter(Boolean);
+              lines.push(`- ${it.label}: ${parts.join('؛ ')}`);
+            });
+          });
+          return `${lines.join('\r\n')}\r\n`;
+        },
+        fileName() {
+          const name = this.studentName().replace(/[\\/:*?"<>|\u0000-\u001f]/g, '').replace(/\s+/g, ' ');
+          return `ملف الطالب - ${name || 'بلا اسم'}.txt`;
+        },
+        download() {
+          if (!this.anyFilled()) { this.announce('النموذج فارغ، فلا شيء يُنزَّل.'); return; }
+          // The BOM lets Notepad and Word open the Arabic text correctly.
+          const blob = new Blob(['﻿', this.buildText()], { type: 'text/plain;charset=utf-8' });
+          const link = document.createElement('a');
+          link.href = URL.createObjectURL(blob);
+          link.download = this.fileName();
+          document.body.appendChild(link);
+          link.click();
+          link.remove();
+          setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+          this.announce(`نُزِّل الملف: ${this.fileName()}`);
+        },
+        async copy() {
+          if (!this.anyFilled()) { this.announce('النموذج فارغ، فلا شيء يُنسخ.'); return; }
+          try {
+            await navigator.clipboard.writeText(this.buildText());
+            this.announce('نُسخ نص الملف.');
+          } catch (error) {
+            this.announce('تعذّر النسخ في هذا المتصفح؛ نزّل الملف بدلاً منه.');
+          }
+        },
+        clearAll() {
+          if (!this.anyFilled()) { this.announce('النموذج فارغ أصلاً.'); return; }
+          if (!confirm('أتفرغ النموذج كله؟ لا يمكن استرجاع ما كُتب.')) return;
+          this.v = emptyValues();
+          this.open = {};
+          this.announce('فُرِّغ النموذج.');
+          this.$refs.title.focus();
+        },
+      };
+    }
+  </script>
+  <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.14.1/dist/cdn.min.js"></script>
+</head>
+<body class="bg-paper text-ink font-body text-xl leading-relaxed" x-data="profile()">
+  <header class="max-w-3xl mx-auto px-4 pt-8 pb-4">
+    <p class="font-kufi text-base text-mushaf">مبادرة صناعة النخبة · ورشة مهارة جمع البيانات وتحليلها</p>
+    <h1 x-ref="title" tabindex="-1" class="font-kufi text-4xl font-bold mt-2">ملف الطالب</h1>
+    <p class="mt-3 text-muted">
+      اثنا عشر قسماً؛ افتح القسم بزره، واملأ ما تعرفه، ودع ما سواه. ثم نزّل الملف نصّاً.
+    </p>
+    <p class="mt-2 text-muted">
+      ما تكتبه يبقى في هذه الصفحة على جهازك ولا يُرسل إلى أي مكان، وإغلاقها يمحوه؛ فنزّل الملف قبل الإغلاق.
+    </p>
+  </header>
+
+  <main class="max-w-3xl mx-auto px-4 pb-32">
+    <template x-for="s in sections" :key="s.id">
+      <section class="border-t border-rule py-2" :aria-labelledby="`${s.id}-button`">
+        <h2 class="font-kufi text-2xl">
+          <button type="button" :id="`${s.id}-button`"
+                  class="w-full flex items-baseline justify-between gap-4 py-3 text-right hover:text-mushaf"
+                  :aria-expanded="open[s.id] ? 'true' : 'false'" :aria-controls="`${s.id}-panel`"
+                  @click="open[s.id] = !open[s.id]">
+            <span><span x-text="`${s.number}. ${s.title}`"></span><span class="sr-only">،</span></span>
+            <span class="font-body text-lg text-muted shrink-0"
+                  x-text="`${filledCount(s)} من ${s.items.length}`"></span>
+          </button>
+        </h2>
+        <div :id="`${s.id}-panel`" x-show="open[s.id]" x-cloak class="pb-6 space-y-5">
+          <p x-show="s.hint" class="text-muted" x-text="s.hint"></p>
+          <template x-for="it in s.items" :key="it.key">
+            <div>
+              <template x-if="it.kind === 'text' || it.kind === 'number'">
+                <div>
+                  <label :for="it.key" class="block font-semibold" x-text="it.label"></label>
+                  <p x-show="it.hint" :id="`${it.key}_hint`" class="text-base text-muted" x-text="it.hint"></p>
+                  <input :id="it.key" :type="it.kind === 'number' ? 'number' : 'text'" min="0"
+                         :aria-describedby="it.hint ? `${it.key}_hint` : null" x-model="v[it.key]"
+                         class="mt-1 w-full rounded border border-muted bg-white px-3 py-2 text-xl">
+                </div>
+              </template>
+              <template x-if="it.kind === 'one'">
+                <div>
+                  <label :for="it.key" class="block font-semibold" x-text="it.label"></label>
+                  <select :id="it.key" x-model="v[it.key]"
+                          class="mt-1 w-full rounded border border-muted bg-white px-3 py-2 text-xl">
+                    <option value="">لم يُحدَّد</option>
+                    <template x-for="opt in it.one" :key="opt">
+                      <option :value="opt" x-text="opt"></option>
+                    </template>
+                  </select>
+                </div>
+              </template>
+              <template x-if="it.kind === 'many'">
+                <fieldset>
+                  <legend class="font-semibold" x-text="it.label"></legend>
+                  <div class="mt-1 flex flex-wrap gap-x-6 gap-y-2">
+                    <template x-for="opt in it.many" :key="opt">
+                      <label class="inline-flex items-center gap-2">
+                        <input type="checkbox" :value="opt" x-model="v[it.key]">
+                        <span x-text="opt"></span>
+                      </label>
+                    </template>
+                  </div>
+                </fieldset>
+              </template>
+              <template x-if="it.kind === 'one' || it.kind === 'many'">
+                <div class="mt-2">
+                  <label :for="`${it.key}_note`" class="block text-base text-muted"
+                         x-text="`ملاحظة: ${it.label}`"></label>
+                  <input :id="`${it.key}_note`" type="text" x-model="v[`${it.key}_note`]"
+                         class="mt-1 w-full rounded border border-muted bg-white px-3 py-2 text-xl">
+                </div>
+              </template>
+            </div>
+          </template>
+        </div>
+      </section>
+    </template>
+  </main>
+
+  <div class="fixed bottom-0 inset-x-0 bg-mushafdark text-white">
+    <div class="max-w-3xl mx-auto px-4 py-3 flex flex-wrap items-center gap-3">
+      <button type="button" @click="download()"
+              class="font-kufi rounded bg-white text-mushafdark px-4 py-2 font-bold hover:bg-wash">تنزيل الملف</button>
+      <button type="button" @click="copy()"
+              class="font-kufi rounded border-2 border-white px-4 py-2 hover:bg-mushaf">نسخ النص</button>
+      <button type="button" @click="clearAll()"
+              class="font-kufi rounded border-2 border-white px-4 py-2 hover:bg-mushaf">تفريغ النموذج</button>
+      <p role="status" aria-live="polite" class="text-lg" x-text="status"></p>
+    </div>
+  </div>
+</body>
+</html>

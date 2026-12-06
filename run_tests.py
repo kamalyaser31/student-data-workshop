@@ -1,0 +1,139 @@
+"""Check the student profile form in Chromium: sections, fields, download, clear."""
+
+import argparse
+import functools
+import http.server
+import sys
+import threading
+from pathlib import Path
+
+from playwright.sync_api import sync_playwright
+
+ROOT = Path(__file__).resolve().parent
+EXPECTED_ITEMS = [13, 13, 7, 15, 9, 9, 14, 7, 16, 11, 8, 17]
+
+
+def serve():
+    handler = functools.partial(
+        http.server.SimpleHTTPRequestHandler, directory=str(ROOT)
+    )
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    return server
+
+
+def check(condition, message, failures):
+    print(("ok   " if condition else "FAIL ") + message)
+    if not condition:
+        failures.append(message)
+
+
+def run(page, failures):
+    buttons = page.locator("h2 button")
+    check(buttons.count() == 12, f"12 section buttons ({buttons.count()})", failures)
+    counts = [
+        int(buttons.nth(i).inner_text().split("من")[-1].strip()) for i in range(12)
+    ]
+    check(counts == EXPECTED_ITEMS, f"items per section {counts}", failures)
+    check(page.locator("#f1_1").is_hidden(), "sections start collapsed", failures)
+
+    buttons.nth(0).click()
+    check(
+        buttons.nth(0).get_attribute("aria-expanded") == "true",
+        "aria-expanded follows the panel",
+        failures,
+    )
+    page.get_by_label("الاسم الكامل", exact=True).fill("عبد الله/ أحمد")
+    page.get_by_label("العمر").fill("9")
+    page.get_by_label("نوع المدرسة", exact=True).select_option("منزلية")
+    page.get_by_label("ملاحظة: نوع المدرسة").fill("مع أمه")
+    check("3 من 13" in buttons.nth(0).inner_text(), "filled count", failures)
+
+    buttons.nth(3).click()
+    group = page.get_by_role("group", name="علاقته بالقرآن")
+    group.get_by_label("حفظ").check()
+    group.get_by_label("تدبر").check()
+    buttons.nth(0).click()
+    check(
+        page.locator("#f1_1").is_hidden() and "3 من 13" in buttons.nth(0).inner_text(),
+        "values survive collapsing",
+        failures,
+    )
+
+    with page.expect_download() as info:
+        page.get_by_role("button", name="تنزيل الملف").click()
+    download = info.value
+    raw = Path(download.path()).read_bytes()
+    text = raw.decode("utf-8-sig")
+    check(raw.startswith(b"\xef\xbb\xbf"), "download starts with a BOM", failures)
+    check(
+        download.suggested_filename == "ملف الطالب - عبد الله أحمد.txt",
+        f"file name {download.suggested_filename}",
+        failures,
+    )
+    for line in (
+        "- الاسم الكامل: عبد الله/ أحمد",
+        "- نوع المدرسة: منزلية؛ ملاحظة: مع أمه",
+        "4. الجانب الإيماني والروحي",
+        "- علاقته بالقرآن: حفظ، تدبر",
+    ):
+        check(line in text, f"download has «{line}»", failures)
+    check("الجنسية" not in text, "empty fields are left out", failures)
+    check("2. الخلفية التعليمية" not in text, "empty sections are left out", failures)
+
+    page.once("dialog", lambda dialog: dialog.accept())
+    page.get_by_role("button", name="تفريغ النموذج").click()
+    page.wait_for_timeout(200)
+    check("0 من 13" in buttons.nth(0).inner_text(), "clear empties the form", failures)
+    check(
+        "فُرِّغ" in page.get_by_role("status").inner_text(),
+        "clear is announced",
+        failures,
+    )
+
+
+def take_screenshots(browser, url, folder):
+    folder.mkdir(parents=True, exist_ok=True)
+    for name, width in (("desktop", 1280), ("mobile", 390)):
+        page = browser.new_page(viewport={"width": width, "height": 900})
+        page.goto(url)
+        page.wait_for_selector("h2 button")
+        page.screenshot(path=folder / f"{name}-top.png")
+        page.locator("h2 button").nth(0).click()
+        page.locator("h2 button").nth(3).click()
+        page.locator("h2 button").nth(3).scroll_into_view_if_needed()
+        page.screenshot(path=folder / f"{name}-open.png")
+        page.close()
+
+
+def main():
+    parser = argparse.ArgumentParser(description="Check index.html in Chromium.")
+    parser.add_argument("--browser", help="path to a Chromium executable")
+    parser.add_argument("--url", help="test a published page instead of a local one")
+    parser.add_argument(
+        "--screenshots", type=Path, help="save desktop and mobile screenshots here"
+    )
+    args = parser.parse_args()
+
+    server = None if args.url else serve()
+    url = args.url or f"http://127.0.0.1:{server.server_address[1]}/index.html"
+    failures = []
+    try:
+        with sync_playwright() as p:
+            browser = p.chromium.launch(executable_path=args.browser)
+            page = browser.new_page(accept_downloads=True)
+            page.goto(url)
+            page.wait_for_selector("h2 button")
+            run(page, failures)
+            if args.screenshots:
+                take_screenshots(browser, url, args.screenshots)
+            browser.close()
+    finally:
+        if server:
+            server.shutdown()
+    print(f"\n{len(failures)} failure(s)")
+    sys.exit(1 if failures else 0)
+
+
+if __name__ == "__main__":
+    main()
