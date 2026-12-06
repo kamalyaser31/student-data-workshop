@@ -35,7 +35,7 @@
     // One scale for every degree item: it reads right for good traits and bad ones alike.
     const LEVEL = ['منخفض', 'متوسط', 'مرتفع'];
     const YES_NO = ['نعم', 'لا'];
-    const level = (label) => ({ label, one: LEVEL });
+    const level = (label, hint) => ({ label, one: LEVEL, hint });
     const SECTIONS = [
       { title: 'المعلومات الأساسية', items: [
         'الاسم الكامل', 'نطق الاسم الصحيح', 'الاسم المفضل', { label: 'العمر', number: true },
@@ -46,7 +46,7 @@
       { title: 'الخلفية التعليمية',
         hint: 'معلومات إضافية لدراسة كل فرع من الدراسات الإسلامية في قسم «الجانب الإيماني والروحي».',
         items: [
-          level('مستوى القراءة بالعربية'), level('سرعة القراءة'), level('الدقة في النطق (الأخطاء)'),
+          level('مستوى القراءة بالعربية'), level('سرعة القراءة'), level('الدقة في النطق (الأخطاء)', 'اكتب الأخطاء نفسها في ملاحظات القسم.'),
           level('مستوى الحفظ'), 'آخر سورة حفظها', { label: 'عدد الأجزاء المحفوظة', number: true },
           level('التمكن من التجويد'),
           'الخبرة السابقة في التجويد', 'أين تعلّم', 'المنهج أو الكتاب المستخدم', 'لغة الشرح المفضلة',
@@ -72,7 +72,8 @@
         { label: 'نمط التعلم', many: ['بصري', 'سمعي', 'حركي'] },
         { label: 'الذكاء الغالب', many: ['لغوي', 'منطقي', 'بصري', 'حركي', 'موسيقي (أناشيد)', 'اجتماعي', 'ذاتي', 'طبيعي'] },
         level('سرعة الفهم'), level('التفكير الإبداعي'), level('مدى الفضول العقلي'),
-        level('الانتباه للتفاصيل والقدرة على التركيز'), 'مدة الانتباه القصوى',
+        level('الانتباه للتفاصيل والقدرة على التركيز'),
+        { label: 'مدة الانتباه القصوى', number: true, hint: 'بالدقائق' },
         level('القدرة على الربط بين المفاهيم'), 'أسلوب حل المشكلات',
       ] },
       { title: 'الحالة النفسية والعاطفية', items: [
@@ -87,7 +88,7 @@
           'التشتت أثناء الحصة', 'اختلاف التركيز أمام الشاشة مع الفقرات المختلفة', 'تقبّل التوجيه',
           'ضبط النفس عند الخطأ', 'الالتزام بالتعليمات', 'التفاعل في الأنشطة', 'الاستجابة للأسئلة',
           'الحماس عند النجاح', 'الانضباط عند الملل', 'استجابته للمكافآت أو التشجيع'].map(level),
-        'الميل للمماطلة أو الاستعجال',
+        { label: 'الميل للمماطلة أو الاستعجال', one: ['المماطلة', 'الاستعجال'] },
       ] },
       { title: 'الشخصية والدافعية', items: [
         { label: 'الشخصية الغالبة', many: ['قيادي', 'خجول', 'اجتماعي', 'حساس', 'مرح', 'هادئ', 'متردد', 'فضولي'] },
@@ -104,7 +105,7 @@
         'الأشخاص الذين يعدّهم قدوة',
       ] },
       { title: 'الحالة الأسرية والاجتماعية', items: [
-        { label: 'عدد الإخوة', number: true }, 'ترتيب الطالب بين إخوته', 'من يساعده في الدراسة',
+        { label: 'عدد الإخوة', number: true }, { label: 'ترتيب الطالب بين إخوته', number: true }, 'من يساعده في الدراسة',
         level('متابعة الأسرة ودعمها في التعلم'), 'علاقة الطالب بوالديه',
         { label: 'من يشرف على الحصص', one: ['الأب', 'الأم', 'لا أحد'] },
         { label: 'استقرار الأسرة', one: ['مستقرة', 'منفصلة', 'مسافرة'] },
@@ -179,6 +180,8 @@
           let section = null;
           let inNotes = false;
           let loaded = 0;
+          let moved = 0;
+          let dropped = 0;
           const addNote = (s, line) => { (notes[s.id] = notes[s.id] || []).push(line); };
           text.replace(/^﻿/, '').split(/\r?\n/).forEach((rawLine) => {
             const line = rawLine.trim();
@@ -188,12 +191,19 @@
               inNotes = false;
               return;
             }
-            if (!section) return;
+            if (!section) {
+              if (line && !/^(ملف الطالب|التاريخ):/.test(line)) dropped += 1;
+              return;
+            }
             if (line === 'ملاحظات القسم:') { inNotes = true; return; }
             if (inNotes && line.startsWith('>')) { addNote(section, line.slice(1).trim()); return; }
-            if (!line.startsWith('- ')) return;
-            const it = section.items.find((item) => line.startsWith(`- ${item.label}: `));
-            if (!it) return;
+            const it = line.startsWith('- ')
+              && section.items.find((item) => line.startsWith(`- ${item.label}: `));
+            if (!it) {
+              // A line hand-edited out of the expected shape goes to the section notes, not away.
+              if (line) { addNote(section, line); moved += 1; }
+              return;
+            }
             const value = line.slice(it.label.length + 4).trim();
             loaded += 1;
             if (!it.one && !it.many) { values[it.key] = value; return; }
@@ -209,7 +219,7 @@
             values[`${id}_notes`] = lines.join('\n').trim();
             loaded += 1;
           });
-          return { values, loaded };
+          return { values, loaded, moved, dropped };
         },
         pickFile() { this.$refs.file.click(); },
         async openFile(event) {
@@ -226,7 +236,10 @@
           if (!result.loaded) { this.announce('لم يُعرف في الملف بندٌ من بنود النموذج.'); return; }
           if (this.anyFilled() && !confirm('في النموذج بيانات؛ أتستبدل بها ما في الملف؟')) return;
           this.v = result.values;
-          this.announce(`فُتح الملف؛ البنود المملوءة فيه: ${result.loaded}.`);
+          const notes = [`فُتح الملف؛ البنود المملوءة فيه: ${result.loaded}.`];
+          if (result.moved) notes.push(`أسطر لم تُعرف فنُقلت إلى ملاحظات أقسامها: ${result.moved}.`);
+          if (result.dropped) notes.push(`أسطر خارج الأقسام لم تُقرأ: ${result.dropped}.`);
+          this.announce(notes.join(' '));
         },
         isFilled(it) { return this.mainText(it) !== ''; },
         filledCount(s) { return s.items.filter((it) => this.isFilled(it)).length; },
@@ -318,7 +331,7 @@
                   @click="open[s.id] = !open[s.id]">
             <span><span x-text="`${s.number}. ${s.title}`"></span><span class="sr-only">،</span></span>
             <span class="font-body text-lg text-muted shrink-0"
-                  x-text="`${filledCount(s)} من ${s.items.length}`"></span>
+                  x-text="`${filledCount(s)} من ${s.items.length}${notesText(s) ? '، وفيه ملاحظات' : ''}`"></span>
           </button>
         </h2>
         <div :id="`${s.id}-panel`" x-show="open[s.id]" x-cloak class="pb-6 space-y-5">
@@ -337,7 +350,8 @@
               <template x-if="it.kind === 'one'">
                 <div>
                   <label :for="it.key" class="block font-semibold" x-text="it.label"></label>
-                  <select :id="it.key" x-model="v[it.key]"
+                  <p x-show="it.hint" :id="`${it.key}_hint`" class="text-base text-muted" x-text="it.hint"></p>
+                  <select :id="it.key" x-model="v[it.key]" :aria-describedby="it.hint ? `${it.key}_hint` : null"
                           class="mt-1 w-full rounded border border-muted bg-white px-3 py-2 text-xl">
                     <option value="">لم يُحدَّد</option>
                     <template x-for="opt in it.one" :key="opt">

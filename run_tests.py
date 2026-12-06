@@ -48,6 +48,22 @@ def run(page, failures):
     check(page.locator("#f1_1").is_hidden(), "sections start collapsed", failures)
     levels = page.locator("select:has(option[value='منخفض'])").count()
     check(levels == LEVEL_ITEMS, f"degree items use the scale ({levels})", failures)
+    check(
+        page.locator("#f5_7").get_attribute("inputmode") == "numeric"
+        and page.locator("#f10_2").get_attribute("inputmode") == "numeric",
+        "attention span and birth order are number fields",
+        failures,
+    )
+    check(
+        page.locator("#f7_14 option[value='المماطلة']").count() == 1,
+        "procrastination or haste is a choice",
+        failures,
+    )
+    check(
+        page.locator("#f2_3").get_attribute("aria-describedby") == "f2_3_hint",
+        "pronunciation scale points to the notes hint",
+        failures,
+    )
     challenges = page.locator("#s12-panel fieldset").nth(1).locator("input")
     check(challenges.count() == 16, "challenges are one checkbox group", failures)
     check(
@@ -137,6 +153,31 @@ def run(page, failures):
     check(
         "البنود المملوءة فيه: 6" in page.get_by_role("status").inner_text(),
         "opening is announced",
+        failures,
+    )
+
+    check(
+        "وفيه ملاحظات" in buttons.nth(0).inner_text()
+        and "ملاحظات" not in buttons.nth(1).inner_text(),
+        "the counter tells when a section has notes",
+        failures,
+    )
+
+    edited = (
+        "سطر شارد\r\n1. المعلومات الأساسية\r\n- الاسم الكامل: س\r\n"
+        "ملاحظات القسم:\r\nسطر بلا علامة\r\n- البند المجهول: ق\r\n"
+    )
+    page.once("dialog", lambda dialog: dialog.accept())
+    file_input.set_input_files(
+        {"name": "e.txt", "mimeType": "text/plain", "buffer": edited.encode()}
+    )
+    page.wait_for_timeout(300)
+    status = page.get_by_role("status").inner_text()
+    check(
+        page.locator("#s1_notes").input_value() == "سطر بلا علامة\n- البند المجهول: ق"
+        and "ملاحظات أقسامها: 2" in status
+        and "لم تُقرأ: 1" in status,
+        "hand-edited lines are kept in the notes and reported",
         failures,
     )
 
