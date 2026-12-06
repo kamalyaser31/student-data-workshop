@@ -44,7 +44,12 @@ def run(page, failures):
         failures,
     )
     page.get_by_label("الاسم الكامل", exact=True).fill("عبد الله/ أحمد")
-    page.get_by_label("العمر").fill("9")
+    page.get_by_label("العمر").press_sequentially("٩")
+    check(
+        page.get_by_label("العمر").input_value() == "٩",
+        "number fields accept Arabic digits",
+        failures,
+    )
     page.get_by_label("نوع المدرسة", exact=True).select_option("منزلية")
     page.get_by_label("ملاحظة: نوع المدرسة").fill("مع أمه")
     check("3 من 13" in buttons.nth(0).inner_text(), "filled count", failures)
@@ -90,6 +95,65 @@ def run(page, failures):
         "clear is announced",
         failures,
     )
+
+    file_input = page.locator("input[type=file]")
+    file_input.set_input_files(download.path())
+    page.wait_for_timeout(300)
+    checked = page.locator("#s4-panel input[type=checkbox]:checked")
+    check(
+        page.locator("#f1_1").input_value() == "عبد الله/ أحمد"
+        and page.locator("#f1_4").input_value() == "٩"
+        and page.locator("#f1_13").input_value() == "منزلية"
+        and page.locator("#f1_13_note").input_value() == "مع أمه"
+        and checked.count() == 2,
+        "opening a downloaded file restores its values",
+        failures,
+    )
+    check(
+        "البنود المملوءة فيه: 4" in page.get_by_role("status").inner_text(),
+        "opening is announced",
+        failures,
+    )
+
+    stray = "ملف الطالب: س\r\n\r\n1. المعلومات الأساسية\r\n- الجنس: غير ذلك\r\n"
+    page.once("dialog", lambda dialog: dialog.accept())
+    file_input.set_input_files(
+        {"name": "x.txt", "mimeType": "text/plain", "buffer": stray.encode()}
+    )
+    page.wait_for_timeout(300)
+    check(
+        page.locator("#f1_5").input_value() == ""
+        and page.locator("#f1_5_note").input_value() == "غير ذلك"
+        and page.locator("#f1_1").input_value() == "",
+        "an unknown choice goes to the note and replaces old data",
+        failures,
+    )
+
+    page.get_by_role("button", name="فتح الأقسام كلها").click()
+    page.wait_for_timeout(300)
+    check(
+        page.locator("[id$='-panel']:visible").count() == 12,
+        "open all shows every section",
+        failures,
+    )
+    page.get_by_role("button", name="طي الأقسام كلها").click()
+    check(
+        page.locator("[id$='-panel']:visible").count() == 0,
+        "close all hides every section",
+        failures,
+    )
+
+    mobile = page.context.browser.new_page(viewport={"width": 390, "height": 800})
+    mobile.goto(page.url)
+    mobile.wait_for_selector("h2 button")
+    bar, padding = mobile.evaluate(
+        "[document.querySelector('.fixed').offsetHeight,"
+        " parseFloat(getComputedStyle(document.documentElement).scrollPaddingBottom)]"
+    )
+    check(
+        padding > bar, f"focus clears the bar on phones ({padding} > {bar})", failures
+    )
+    mobile.close()
 
 
 def take_screenshots(browser, url, folder):

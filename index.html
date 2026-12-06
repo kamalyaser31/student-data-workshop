@@ -27,7 +27,7 @@
     :focus-visible { outline: 3px solid #8A5A12; outline-offset: 3px; }
     input[type=checkbox] { accent-color: #0E5B55; width: 1.15rem; height: 1.15rem; }
     /* Keep focused fields clear of the fixed bottom bar. */
-    html { scroll-padding-bottom: 6rem; scroll-padding-top: 1rem; }
+    html { scroll-padding-bottom: 11rem; scroll-padding-top: 1rem; }
   </style>
   <script>
     // Each item: a plain label (text field), or {label, number}, {label, one: [...]} for a
@@ -160,6 +160,61 @@
         noteText(it) {
           return it.one || it.many ? this.v[`${it.key}_note`].trim() : '';
         },
+        allOpen() { return this.sections.every((s) => this.open[s.id]); },
+        toggleAll() {
+          const target = !this.allOpen();
+          this.sections.forEach((s) => { this.open[s.id] = target; });
+        },
+        // Reads back a file made by download(): "N. title" lines, then "- label: value" lines.
+        loadText(text) {
+          const values = emptyValues();
+          let section = null;
+          let loaded = 0;
+          text.replace(/^﻿/, '').split(/\r?\n/).forEach((rawLine) => {
+            const line = rawLine.trim();
+            const heading = line.match(/^(\d+)\.\s/);
+            if (heading) { section = this.sections[Number(heading[1]) - 1] || null; return; }
+            if (!section || !line.startsWith('- ')) return;
+            const it = section.items.find((item) => line.startsWith(`- ${item.label}: `));
+            if (!it) return;
+            let value = line.slice(it.label.length + 4).trim();
+            let note = '';
+            if (it.one || it.many) {
+              const at = value.indexOf('؛ ملاحظة: ');
+              if (at >= 0) { note = value.slice(at + 10).trim(); value = value.slice(0, at).trim(); }
+              if (value.startsWith('ملاحظة: ')) { note = value.slice(8).trim(); value = ''; }
+              const options = it.one || it.many;
+              const picked = value ? value.split('، ').map((x) => x.trim()) : [];
+              const known = picked.filter((x) => options.includes(x));
+              const unknown = picked.filter((x) => !options.includes(x));
+              // Keep words the lists do not know in the note, so nothing from the file is lost.
+              if (unknown.length) note = [unknown.join('، '), note].filter(Boolean).join('؛ ');
+              values[it.key] = it.many ? known : (known[0] || '');
+              values[`${it.key}_note`] = note;
+            } else {
+              values[it.key] = value;
+            }
+            loaded += 1;
+          });
+          return { values, loaded };
+        },
+        pickFile() { this.$refs.file.click(); },
+        async openFile(event) {
+          const file = event.target.files[0];
+          event.target.value = '';
+          if (!file) return;
+          let result;
+          try {
+            result = this.loadText(await file.text());
+          } catch (error) {
+            this.announce('تعذّرت قراءة الملف.');
+            return;
+          }
+          if (!result.loaded) { this.announce('لم يُعرف في الملف بندٌ من بنود النموذج.'); return; }
+          if (this.anyFilled() && !confirm('في النموذج بيانات؛ أتستبدل بها ما في الملف؟')) return;
+          this.v = result.values;
+          this.announce(`فُتح الملف؛ البنود المملوءة فيه: ${result.loaded}.`);
+        },
         isFilled(it) { return this.mainText(it) !== '' || this.noteText(it) !== ''; },
         filledCount(s) { return s.items.filter((it) => this.isFilled(it)).length; },
         anyFilled() { return this.sections.some((s) => this.filledCount(s) > 0); },
@@ -231,13 +286,17 @@
       اثنا عشر قسماً؛ افتح القسم بزره، واملأ ما تعرفه، ودع ما سواه. ثم نزّل الملف نصّاً.
     </p>
     <p class="mt-2 text-muted">
-      ما تكتبه يبقى في هذه الصفحة على جهازك ولا يُرسل إلى أي مكان، وإغلاقها يمحوه؛ فنزّل الملف قبل الإغلاق.
+      ما تكتبه يبقى في هذه الصفحة على جهازك ولا يُرسل إلى أي مكان، وإغلاقها يمحوه؛ فنزّل الملف قبل الإغلاق،
+      وافتحه بزر «فتح ملف» متى أردت الإكمال.
     </p>
+    <button type="button" @click="toggleAll()" x-text="allOpen() ? 'طي الأقسام كلها' : 'فتح الأقسام كلها'"
+            class="font-kufi mt-4 rounded border-2 border-mushaf text-mushaf px-4 py-2 hover:bg-wash"></button>
+
   </header>
 
   <main class="max-w-3xl mx-auto px-4 pb-32">
     <template x-for="s in sections" :key="s.id">
-      <section class="border-t border-rule py-2" :aria-labelledby="`${s.id}-button`">
+      <section class="border-t border-rule py-2">
         <h2 class="font-kufi text-2xl">
           <button type="button" :id="`${s.id}-button`"
                   class="w-full flex items-baseline justify-between gap-4 py-3 text-right hover:text-mushaf"
@@ -256,7 +315,7 @@
                 <div>
                   <label :for="it.key" class="block font-semibold" x-text="it.label"></label>
                   <p x-show="it.hint" :id="`${it.key}_hint`" class="text-base text-muted" x-text="it.hint"></p>
-                  <input :id="it.key" :type="it.kind === 'number' ? 'number' : 'text'" min="0"
+                  <input :id="it.key" type="text" :inputmode="it.kind === 'number' ? 'numeric' : null"
                          :aria-describedby="it.hint ? `${it.key}_hint` : null" x-model="v[it.key]"
                          class="mt-1 w-full rounded border border-muted bg-white px-3 py-2 text-xl">
                 </div>
@@ -305,6 +364,10 @@
     <div class="max-w-3xl mx-auto px-4 py-3 flex flex-wrap items-center gap-3">
       <button type="button" @click="download()"
               class="font-kufi rounded bg-white text-mushafdark px-4 py-2 font-bold hover:bg-wash">تنزيل الملف</button>
+      <button type="button" @click="pickFile()"
+              class="font-kufi rounded border-2 border-white px-4 py-2 hover:bg-mushaf">فتح ملف</button>
+      <input type="file" accept=".txt,text/plain" x-ref="file" @change="openFile($event)"
+             class="hidden" tabindex="-1" aria-hidden="true">
       <button type="button" @click="copy()"
               class="font-kufi rounded border-2 border-white px-4 py-2 hover:bg-mushaf">نسخ النص</button>
       <button type="button" @click="clearAll()"
