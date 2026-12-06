@@ -28,6 +28,15 @@ def check(condition, message, failures):
         failures.append(message)
 
 
+def settles(locator, state):
+    """Wait for Alpine's deferred x-show update instead of reading the DOM at once."""
+    try:
+        locator.wait_for(state=state, timeout=3000)
+        return True
+    except Exception:
+        return False
+
+
 def run(page, failures):
     buttons = page.locator("h2 button")
     check(buttons.count() == 12, f"12 section buttons ({buttons.count()})", failures)
@@ -60,7 +69,8 @@ def run(page, failures):
     group.get_by_label("تدبر").check()
     buttons.nth(0).click()
     check(
-        page.locator("#f1_1").is_hidden() and "3 من 13" in buttons.nth(0).inner_text(),
+        settles(page.locator("#f1_1"), "hidden")
+        and "3 من 13" in buttons.nth(0).inner_text(),
         "values survive collapsing",
         failures,
     )
@@ -130,13 +140,14 @@ def run(page, failures):
     )
 
     page.get_by_role("button", name="فتح الأقسام كلها").click()
-    page.wait_for_timeout(300)
+    settles(page.locator("#s12-panel"), "visible")
     check(
         page.locator("[id$='-panel']:visible").count() == 12,
         "open all shows every section",
         failures,
     )
     page.get_by_role("button", name="طي الأقسام كلها").click()
+    settles(page.locator("#s12-panel"), "hidden")
     check(
         page.locator("[id$='-panel']:visible").count() == 0,
         "close all hides every section",
