@@ -10,7 +10,8 @@ from pathlib import Path
 from playwright.sync_api import sync_playwright
 
 ROOT = Path(__file__).resolve().parent
-EXPECTED_ITEMS = [13, 13, 7, 15, 9, 9, 14, 7, 16, 11, 8, 17]
+EXPECTED_ITEMS = [13, 13, 7, 15, 9, 9, 14, 7, 16, 11, 8, 2]
+LEVEL_ITEMS = 39
 
 
 def serve():
@@ -45,6 +46,16 @@ def run(page, failures):
     ]
     check(counts == EXPECTED_ITEMS, f"items per section {counts}", failures)
     check(page.locator("#f1_1").is_hidden(), "sections start collapsed", failures)
+    levels = page.locator("select:has(option[value='منخفض'])").count()
+    check(levels == LEVEL_ITEMS, f"degree items use the scale ({levels})", failures)
+    challenges = page.locator("#s12-panel fieldset").nth(1).locator("input")
+    check(challenges.count() == 16, "challenges are one checkbox group", failures)
+    check(
+        page.locator("textarea").count() == 12
+        and page.locator("[id$='_note']").count() == 0,
+        "one notes box per section, none per item",
+        failures,
+    )
 
     buttons.nth(0).click()
     check(
@@ -60,13 +71,14 @@ def run(page, failures):
         failures,
     )
     page.get_by_label("نوع المدرسة", exact=True).select_option("منزلية")
-    page.get_by_label("ملاحظة: نوع المدرسة").fill("مع أمه")
+    page.get_by_label("ملاحظات القسم: المعلومات الأساسية").fill("مع أمه\nتدرس في البيت")
     check("3 من 13" in buttons.nth(0).inner_text(), "filled count", failures)
 
     buttons.nth(3).click()
     group = page.get_by_role("group", name="علاقته بالقرآن")
     group.get_by_label("حفظ").check()
     group.get_by_label("تدبر").check()
+    page.get_by_label("الالتزام بالصلاة", exact=True).select_option("مرتفع")
     buttons.nth(0).click()
     check(
         settles(page.locator("#f1_1"), "hidden")
@@ -88,9 +100,11 @@ def run(page, failures):
     )
     for line in (
         "- الاسم الكامل: عبد الله/ أحمد",
-        "- نوع المدرسة: منزلية؛ ملاحظة: مع أمه",
+        "- نوع المدرسة: منزلية",
+        "ملاحظات القسم:\r\n> مع أمه\r\n> تدرس في البيت",
         "4. الجانب الإيماني والروحي",
         "- علاقته بالقرآن: حفظ، تدبر",
+        "- الالتزام بالصلاة: مرتفع",
     ):
         check(line in text, f"download has «{line}»", failures)
     check("الجنسية" not in text, "empty fields are left out", failures)
@@ -114,13 +128,14 @@ def run(page, failures):
         page.locator("#f1_1").input_value() == "عبد الله/ أحمد"
         and page.locator("#f1_4").input_value() == "٩"
         and page.locator("#f1_13").input_value() == "منزلية"
-        and page.locator("#f1_13_note").input_value() == "مع أمه"
+        and page.locator("#s1_notes").input_value() == "مع أمه\nتدرس في البيت"
+        and page.locator("#f4_9").input_value() == "مرتفع"
         and checked.count() == 2,
         "opening a downloaded file restores its values",
         failures,
     )
     check(
-        "البنود المملوءة فيه: 4" in page.get_by_role("status").inner_text(),
+        "البنود المملوءة فيه: 6" in page.get_by_role("status").inner_text(),
         "opening is announced",
         failures,
     )
@@ -133,9 +148,9 @@ def run(page, failures):
     page.wait_for_timeout(300)
     check(
         page.locator("#f1_5").input_value() == ""
-        and page.locator("#f1_5_note").input_value() == "غير ذلك"
+        and page.locator("#s1_notes").input_value() == "الجنس: غير ذلك"
         and page.locator("#f1_1").input_value() == "",
-        "an unknown choice goes to the note and replaces old data",
+        "an unknown choice goes to the section notes and replaces old data",
         failures,
     )
 

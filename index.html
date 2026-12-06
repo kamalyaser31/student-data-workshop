@@ -32,6 +32,10 @@
   <script>
     // Each item: a plain label (text field), or {label, number}, {label, one: [...]} for a
     // single choice, {label, many: [...]} for several choices, and an optional hint.
+    // One scale for every degree item: it reads right for good traits and bad ones alike.
+    const LEVEL = ['منخفض', 'متوسط', 'مرتفع'];
+    const YES_NO = ['نعم', 'لا'];
+    const level = (label) => ({ label, one: LEVEL });
     const SECTIONS = [
       { title: 'المعلومات الأساسية', items: [
         'الاسم الكامل', 'نطق الاسم الصحيح', 'الاسم المفضل', { label: 'العمر', number: true },
@@ -42,50 +46,52 @@
       { title: 'الخلفية التعليمية',
         hint: 'معلومات إضافية لدراسة كل فرع من الدراسات الإسلامية في قسم «الجانب الإيماني والروحي».',
         items: [
-          'مستوى القراءة بالعربية', 'سرعة القراءة', 'الدقة في النطق (الأخطاء)', 'مستوى الحفظ',
-          'آخر سورة حفظها', { label: 'عدد الأجزاء المحفوظة', number: true }, 'التمكن من التجويد',
+          level('مستوى القراءة بالعربية'), level('سرعة القراءة'), level('الدقة في النطق (الأخطاء)'),
+          level('مستوى الحفظ'), 'آخر سورة حفظها', { label: 'عدد الأجزاء المحفوظة', number: true },
+          level('التمكن من التجويد'),
           'الخبرة السابقة في التجويد', 'أين تعلّم', 'المنهج أو الكتاب المستخدم', 'لغة الشرح المفضلة',
           'المعلم المفضل ولماذا', 'المادة المفضلة ولماذا',
         ] },
       { title: 'الخلفية اللغوية والثقافية', items: [
-        'اللغة المستخدمة في التفاعل مع المعلم', 'وجود لهجة أو لكنة تؤثر في النطق',
+        'اللغة المستخدمة في التفاعل مع المعلم', { label: 'وجود لهجة أو لكنة تؤثر في النطق', one: YES_NO },
         { label: 'الخلفية الثقافية العامة', one: ['عربية', 'غربية', 'مزدوجة'] },
         { label: 'تعرّضه للغة العربية خارج الحصة', many: ['المنزل', 'المسجد', 'الأصدقاء'] },
-        'المفردات العربية التي يتقنها', 'تأثره بالمجتمع المحلي', 'الكلمات أو التعابير المفضلة',
+        'المفردات العربية التي يتقنها', level('تأثره بالمجتمع المحلي'), 'الكلمات أو التعابير المفضلة',
       ] },
       { title: 'الجانب الإيماني والروحي', items: [
         { label: 'علاقته بالقرآن', many: ['استماع', 'قراءة', 'حفظ', 'تدبر'] },
         'السور المفضلة', 'أكثر آية يحبها', 'القارئ المفضل', 'أكثر اسم من أسماء الله يحبه',
         'أكثر صفة للنبي ﷺ يحبها', 'أكثر صحابي متأثر به',
         { label: 'علاقته بالعبادة', one: ['حب', 'التزام', 'عادة'] },
-        'الالتزام بالصلاة', 'الدعاء', 'الالتزام بالصيام', 'التأثر بالقصص القرآني',
-        'القدوة الدينية في حياته', 'المشاركة في أنشطة المسجد أو الحلقات',
+        level('الالتزام بالصلاة'), level('الدعاء'), level('الالتزام بالصيام'),
+        level('التأثر بالقصص القرآني'), 'القدوة الدينية في حياته',
+        level('المشاركة في أنشطة المسجد أو الحلقات'),
         { label: 'الدافع الروحي للتعلّم', many: ['حب القرآن', 'رضا الله', 'التفوق'] },
       ] },
       { title: 'السمات الذهنية والقدرات العقلية', items: [
         { label: 'نمط التعلم', many: ['بصري', 'سمعي', 'حركي'] },
         { label: 'الذكاء الغالب', many: ['لغوي', 'منطقي', 'بصري', 'حركي', 'موسيقي (أناشيد)', 'اجتماعي', 'ذاتي', 'طبيعي'] },
-        'سرعة الفهم', 'التفكير الإبداعي', 'مدى الفضول العقلي',
-        'الانتباه للتفاصيل والقدرة على التركيز', 'مدة الانتباه القصوى',
-        'القدرة على الربط بين المفاهيم', 'أسلوب حل المشكلات',
+        level('سرعة الفهم'), level('التفكير الإبداعي'), level('مدى الفضول العقلي'),
+        level('الانتباه للتفاصيل والقدرة على التركيز'), 'مدة الانتباه القصوى',
+        level('القدرة على الربط بين المفاهيم'), 'أسلوب حل المشكلات',
       ] },
       { title: 'الحالة النفسية والعاطفية', items: [
         'مزاج الطالب العام',
         { label: 'طريقة التعبير عن المشاعر', many: ['يتكلم', 'يصمت', 'يغضب'] },
         { label: 'استجابته عند الخطأ', many: ['يحاول', 'ينسحب', 'يبرر'] },
-        'مدى الراحة أمام الكاميرا', 'مدى انفتاحه على الحوار', 'تقدير الذات', 'الحساسية للنقد',
-        'الانسجام مع المعلم', 'المشاعر تجاه التعلّم',
+        level('مدى الراحة أمام الكاميرا'), level('مدى انفتاحه على الحوار'), level('تقدير الذات'),
+        level('الحساسية للنقد'), level('الانسجام مع المعلم'), 'المشاعر تجاه التعلّم',
       ] },
       { title: 'السلوك والانضباط الذاتي داخل الحصة', items: [
-        'الالتزام بمواعيد الحصة', 'الجاهزية عند بدء الدرس', 'الميل للحركة الزائدة',
-        'التشتت أثناء الحصة', 'اختلاف التركيز أمام الشاشة مع الفقرات المختلفة', 'تقبّل التوجيه',
-        'ضبط النفس عند الخطأ', 'الالتزام بالتعليمات', 'التفاعل في الأنشطة', 'الاستجابة للأسئلة',
-        'الحماس عند النجاح', 'الانضباط عند الملل', 'استجابته للمكافآت أو التشجيع',
+        ...['الالتزام بمواعيد الحصة', 'الجاهزية عند بدء الدرس', 'الميل للحركة الزائدة',
+          'التشتت أثناء الحصة', 'اختلاف التركيز أمام الشاشة مع الفقرات المختلفة', 'تقبّل التوجيه',
+          'ضبط النفس عند الخطأ', 'الالتزام بالتعليمات', 'التفاعل في الأنشطة', 'الاستجابة للأسئلة',
+          'الحماس عند النجاح', 'الانضباط عند الملل', 'استجابته للمكافآت أو التشجيع'].map(level),
         'الميل للمماطلة أو الاستعجال',
       ] },
       { title: 'الشخصية والدافعية', items: [
         { label: 'الشخصية الغالبة', many: ['قيادي', 'خجول', 'اجتماعي', 'حساس', 'مرح', 'هادئ', 'متردد', 'فضولي'] },
-        'مدى الثقة بالنفس', 'حب التنافس', 'الإصرار', 'المرونة',
+        level('مدى الثقة بالنفس'), level('حب التنافس'), level('الإصرار'), level('المرونة'),
         { label: 'ما الذي يحفزه', many: ['المدح', 'المسؤولية', 'المكافأة', 'الثناء', 'الشعور بالإنجاز'] },
         { label: 'ما الذي يثبطه', many: ['النقد', 'المقارنة', 'الضغط', 'التجاهل'] },
       ] },
@@ -99,10 +105,10 @@
       ] },
       { title: 'الحالة الأسرية والاجتماعية', items: [
         { label: 'عدد الإخوة', number: true }, 'ترتيب الطالب بين إخوته', 'من يساعده في الدراسة',
-        'متابعة الأسرة ودعمها في التعلم', 'علاقة الطالب بوالديه',
+        level('متابعة الأسرة ودعمها في التعلم'), 'علاقة الطالب بوالديه',
         { label: 'من يشرف على الحصص', one: ['الأب', 'الأم', 'لا أحد'] },
         { label: 'استقرار الأسرة', one: ['مستقرة', 'منفصلة', 'مسافرة'] },
-        'علاقته بأصدقائه', 'هل لديه أصدقاء غير مسلمين؟', 'من الصديق المفضل ولماذا؟',
+        'علاقته بأصدقائه', { label: 'هل لديه أصدقاء غير مسلمين؟', one: YES_NO }, 'من الصديق المفضل ولماذا؟',
         'علاقته بالمركز الإسلامي أو المسجد',
       ] },
       { title: 'الإنجازات والطموحات', items: [
@@ -113,11 +119,13 @@
       ] },
       { title: 'التحديات والدعم المطلوب', items: [
         { label: 'صعوبات التعلم', many: ['القراءة', 'الحفظ', 'الكتابة', 'النطق'] },
-        'ضعف التركيز', 'فرط الحركة', 'تأثره بالسكريات', 'بطء الفهم', 'ضعف الذاكرة',
-        'الخجل من المشاركة والخوف من الخطأ', 'انخفاض الدافعية', 'ضعف الدعم الأسري',
-        'الإرهاق أو قلة النوم', 'مشاكل وقت الحصة', 'حاجته إلى فترات راحة قصيرة',
-        'الحاجة إلى أنشطة تفاعلية', 'التشتت بالبيئة المحيطة', 'الحاجة إلى تكرار التعليمات',
-        'ضعف التواصل اللفظي', 'الحاجة إلى مكافآت مستمرة',
+        { label: 'التحديات الموجودة', many: [
+          'ضعف التركيز', 'فرط الحركة', 'تأثره بالسكريات', 'بطء الفهم', 'ضعف الذاكرة',
+          'الخجل من المشاركة والخوف من الخطأ', 'انخفاض الدافعية', 'ضعف الدعم الأسري',
+          'الإرهاق أو قلة النوم', 'مشاكل وقت الحصة', 'حاجته إلى فترات راحة قصيرة',
+          'الحاجة إلى أنشطة تفاعلية', 'التشتت بالبيئة المحيطة', 'الحاجة إلى تكرار التعليمات',
+          'ضعف التواصل اللفظي', 'الحاجة إلى مكافآت مستمرة',
+        ] },
       ] },
     ];
 
@@ -135,10 +143,10 @@
       }));
       const emptyValues = () => {
         const values = {};
-        sections.forEach((s) => s.items.forEach((it) => {
-          values[it.key] = it.kind === 'many' ? [] : '';
-          if (it.one || it.many) values[`${it.key}_note`] = '';
-        }));
+        sections.forEach((s) => {
+          s.items.forEach((it) => { values[it.key] = it.kind === 'many' ? [] : ''; });
+          values[`${s.id}_notes`] = '';
+        });
         return values;
       };
 
@@ -157,43 +165,48 @@
           const value = this.v[it.key];
           return Array.isArray(value) ? value.join('، ') : String(value).trim();
         },
-        noteText(it) {
-          return it.one || it.many ? this.v[`${it.key}_note`].trim() : '';
-        },
+        notesText(s) { return this.v[`${s.id}_notes`].trim(); },
         allOpen() { return this.sections.every((s) => this.open[s.id]); },
         toggleAll() {
           const target = !this.allOpen();
           this.sections.forEach((s) => { this.open[s.id] = target; });
         },
-        // Reads back a file made by download(): "N. title" lines, then "- label: value" lines.
+        // Reads back a file made by download(): "N. title", then "- label: value" lines,
+        // then "ملاحظات القسم:" followed by note lines that each start with ">".
         loadText(text) {
           const values = emptyValues();
+          const notes = {};
           let section = null;
+          let inNotes = false;
           let loaded = 0;
+          const addNote = (s, line) => { (notes[s.id] = notes[s.id] || []).push(line); };
           text.replace(/^﻿/, '').split(/\r?\n/).forEach((rawLine) => {
             const line = rawLine.trim();
             const heading = line.match(/^(\d+)\.\s/);
-            if (heading) { section = this.sections[Number(heading[1]) - 1] || null; return; }
-            if (!section || !line.startsWith('- ')) return;
+            if (heading) {
+              section = this.sections[Number(heading[1]) - 1] || null;
+              inNotes = false;
+              return;
+            }
+            if (!section) return;
+            if (line === 'ملاحظات القسم:') { inNotes = true; return; }
+            if (inNotes && line.startsWith('>')) { addNote(section, line.slice(1).trim()); return; }
+            if (!line.startsWith('- ')) return;
             const it = section.items.find((item) => line.startsWith(`- ${item.label}: `));
             if (!it) return;
-            let value = line.slice(it.label.length + 4).trim();
-            let note = '';
-            if (it.one || it.many) {
-              const at = value.indexOf('؛ ملاحظة: ');
-              if (at >= 0) { note = value.slice(at + 10).trim(); value = value.slice(0, at).trim(); }
-              if (value.startsWith('ملاحظة: ')) { note = value.slice(8).trim(); value = ''; }
-              const options = it.one || it.many;
-              const picked = value ? value.split('، ').map((x) => x.trim()) : [];
-              const known = picked.filter((x) => options.includes(x));
-              const unknown = picked.filter((x) => !options.includes(x));
-              // Keep words the lists do not know in the note, so nothing from the file is lost.
-              if (unknown.length) note = [unknown.join('، '), note].filter(Boolean).join('؛ ');
-              values[it.key] = it.many ? known : (known[0] || '');
-              values[`${it.key}_note`] = note;
-            } else {
-              values[it.key] = value;
-            }
+            const value = line.slice(it.label.length + 4).trim();
+            loaded += 1;
+            if (!it.one && !it.many) { values[it.key] = value; return; }
+            const picked = value ? value.split(/،|؛/).map((x) => x.trim()).filter(Boolean) : [];
+            const options = it.one || it.many;
+            const known = picked.filter((x) => options.includes(x));
+            const unknown = picked.filter((x) => !options.includes(x));
+            values[it.key] = it.many ? known : (known[0] || '');
+            // Words the lists do not know go to the section notes, so nothing in the file is lost.
+            if (unknown.length) addNote(section, `${it.label}: ${unknown.join('، ')}`);
+          });
+          Object.entries(notes).forEach(([id, lines]) => {
+            values[`${id}_notes`] = lines.join('\n').trim();
             loaded += 1;
           });
           return { values, loaded };
@@ -215,9 +228,10 @@
           this.v = result.values;
           this.announce(`فُتح الملف؛ البنود المملوءة فيه: ${result.loaded}.`);
         },
-        isFilled(it) { return this.mainText(it) !== '' || this.noteText(it) !== ''; },
+        isFilled(it) { return this.mainText(it) !== ''; },
         filledCount(s) { return s.items.filter((it) => this.isFilled(it)).length; },
-        anyFilled() { return this.sections.some((s) => this.filledCount(s) > 0); },
+        hasData(s) { return this.filledCount(s) > 0 || this.notesText(s) !== ''; },
+        anyFilled() { return this.sections.some((s) => this.hasData(s)); },
         studentName() { return this.v.f1_1.trim(); },
         announce(message) {
           // Clear first so the same message is announced again by screen readers.
@@ -228,14 +242,14 @@
           const lines = [`ملف الطالب: ${this.studentName() || 'بلا اسم'}`,
             `التاريخ: ${new Date().toISOString().slice(0, 10)}`];
           this.sections.forEach((s) => {
-            const filled = s.items.filter((it) => this.isFilled(it));
-            if (!filled.length) return;
+            if (!this.hasData(s)) return;
             lines.push('', `${s.number}. ${s.title}`);
-            filled.forEach((it) => {
-              const parts = [this.mainText(it), this.noteText(it) && `ملاحظة: ${this.noteText(it)}`]
-                .filter(Boolean);
-              lines.push(`- ${it.label}: ${parts.join('؛ ')}`);
-            });
+            s.items.filter((it) => this.isFilled(it))
+              .forEach((it) => lines.push(`- ${it.label}: ${this.mainText(it)}`));
+            if (this.notesText(s)) {
+              lines.push('ملاحظات القسم:');
+              this.notesText(s).split(/\r?\n/).forEach((note) => lines.push(`> ${note.trim()}`));
+            }
           });
           return `${lines.join('\r\n')}\r\n`;
         },
@@ -345,16 +359,14 @@
                   </div>
                 </fieldset>
               </template>
-              <template x-if="it.kind === 'one' || it.kind === 'many'">
-                <div class="mt-2">
-                  <label :for="`${it.key}_note`" class="block text-base text-muted"
-                         x-text="`ملاحظة: ${it.label}`"></label>
-                  <input :id="`${it.key}_note`" type="text" x-model="v[`${it.key}_note`]"
-                         class="mt-1 w-full rounded border border-muted bg-white px-3 py-2 text-xl">
-                </div>
-              </template>
             </div>
           </template>
+          <div>
+            <label :for="`${s.id}_notes`" class="block font-semibold"
+                   x-text="`ملاحظات القسم: ${s.title}`"></label>
+            <textarea :id="`${s.id}_notes`" rows="3" x-model="v[`${s.id}_notes`]"
+                      class="mt-1 w-full rounded border border-muted bg-white px-3 py-2 text-xl"></textarea>
+          </div>
         </div>
       </section>
     </template>
