@@ -310,6 +310,18 @@ def run_profile(page, workshop_url, failures):
         )
         other.close()
 
+    mobile = page.context.browser.new_page(viewport={"width": 390, "height": 800})
+    mobile.goto(page.url)
+    mobile.wait_for_selector("h2 button")
+    clear = mobile.evaluate("""() => {
+          window.scrollTo(0, document.body.scrollHeight);
+          const last = document.querySelector('main').lastElementChild;
+          const bar = document.querySelector('.fixed');
+          return last.getBoundingClientRect().bottom <= bar.getBoundingClientRect().top;
+        }""")
+    check(clear, "the end of the plan clears the bar on phones", failures)
+    mobile.close()
+
 
 def take_screenshots(browser, url, folder):
     folder.mkdir(parents=True, exist_ok=True)
