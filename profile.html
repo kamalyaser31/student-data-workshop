@@ -1,0 +1,291 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>بروفايل الطالب</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230E5B55'/%3E%3Ccircle cx='16' cy='12' r='5' fill='white'/%3E%3Cpath d='M7 26c1.5-5 5-7 9-7s7.5 2 9 7' fill='white'/%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Markazi+Text:wght@400;600&family=Reem+Kufi:wght@500;700&display=swap" rel="stylesheet">
+  <script src="https://cdn.tailwindcss.com/3.4.5"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            paper: '#F6F8F7', ink: '#16302D', mushaf: '#0E5B55', mushafdark: '#0A4440',
+            ochre: '#8A5A12', rule: '#D3DDDA', muted: '#4B5C59', wash: '#E4EEEB',
+          },
+          fontFamily: { body: ['"Markazi Text"', 'serif'], kufi: ['"Reem Kufi"', 'sans-serif'] },
+        },
+      },
+    };
+  </script>
+  <style>
+    [x-cloak] { display: none !important; }
+    :focus-visible { outline: 3px solid #8A5A12; outline-offset: 3px; }
+    input[type=checkbox] { accent-color: #0E5B55; width: 1.15rem; height: 1.15rem; }
+    /* Keep focused fields clear of the fixed bottom bar. */
+    html { scroll-padding-bottom: 11rem; scroll-padding-top: 1rem; }
+  </style>
+  <script src="items.js"></script>
+  <script src="form.js"></script>
+  <script src="profile-data.js"></script>
+  <script>
+    const AREAS = [
+      { area: 'المعلم', title: 'في المعلم: سلوكه ومظهره' },
+      { area: 'المحتوى', title: 'في المحتوى: عمق الشرح وأدواته' },
+      { area: 'الطالب', title: 'في الطالب: نشاطه في الحصة وواجبه خارجها' },
+    ];
+    const PRIORITY_NAMES = { Must: 'لا بد منها', Should: 'ينبغي معرفتها', Could: 'يحسن معرفتها' };
+    const STAGE_HINTS = [
+      'من الإشراف وولي الأمر عند التسجيل، أو بسؤال مباشر وملاحظة في الحصص الأولى.',
+      'بعد أن يأنس الطالب بمعلمه: أسئلة غير مباشرة في حديث ودّي، كـ«مع من لعبت اليوم؟».',
+      'تفاصيل نفسية وأسرية دقيقة: تُعرف بالملاحظة والاستنتاج ولا يُسأل عنها؛ فكلما زادت حساسية المعلومة قلّت المباشرة.',
+    ];
+
+    // The workshop form plus each item's assignment data, ordered by when it is gathered.
+    function studentProfile() {
+      const base = studentForm();
+      const items = base.sections.flatMap((s) => s.items.map((it) => ({ ...it, section: s, meta: PROFILE[it.key] })));
+      const stages = STAGES.map((title, i) => ({
+        id: `t${i + 1}`,
+        number: i + 1,
+        title,
+        hint: STAGE_HINTS[i],
+        items: items.filter((it) => it.meta.t === i + 1),
+        groups: PRIORITIES.map((p) => ({ p, items: items.filter((it) => it.meta.t === i + 1 && it.meta.p === p) }))
+          .filter((g) => g.items.length),
+      }));
+      const panels = [...stages.map((st) => st.id), 'notes'];
+
+      return {
+        ...base,
+        stages,
+        items,
+        priorityName: (p) => PRIORITY_NAMES[p],
+        className: (c) => CLASSES[c],
+        countOf(test) { return items.filter((it) => test(it.meta)).length; },
+        stageFilled(st) { return st.items.filter((it) => this.isFilled(it)).length; },
+        mustItems() { return items.filter((it) => it.meta.p === 'Must'); },
+        allOpen() { return panels.every((id) => this.open[id]); },
+        toggleAll() {
+          const target = !this.allOpen();
+          panels.forEach((id) => { this.open[id] = target; });
+        },
+        metaText(it) {
+          const m = it.meta;
+          return `من قسم «${it.section.title}»؛ المصدر: ${m.src}؛ الطريقة: ${m.how}؛ التكليف الأول: ${CLASSES[m.c]}.`;
+        },
+        useLabel(it) {
+          if (it.meta.c === 'avoid') return 'التعامل معها:';
+          if (it.meta.c === 'unsure') return 'لماذا:';
+          return `التوظيف في ${it.meta.area}:`;
+        },
+        tipList(it) { return Object.entries(it.meta.tips).map(([value, text]) => ({ value, text })); },
+        // Advice for what the teacher chose: per-value tips when the item has them, else its use line.
+        adviceFor(it) {
+          const tips = it.meta.tips;
+          if (Object.keys(tips).length) {
+            const value = this.v[it.key];
+            const chosen = (Array.isArray(value) ? value : [value]).filter((x) => tips[x]);
+            // Name each choice only when there are several; one choice is already in the heading.
+            const hits = chosen.map((x) => (chosen.length > 1 ? `${x}: ${tips[x]}` : tips[x]));
+            return hits.length ? hits.join(' ') : (it.kind === 'text' || it.kind === 'number' ? it.meta.use : '');
+          }
+          return it.meta.use;
+        },
+        plan() {
+          const filled = items.filter((it) => this.isFilled(it) && it.meta.c !== 'unsure');
+          const entry = (it) => ({ key: it.key, label: it.label, value: this.mainText(it), text: this.adviceFor(it) });
+          const groups = AREAS.map(({ area, title }) => ({
+            title,
+            entries: filled.filter((it) => it.meta.c === 'use' && it.meta.area === area).map(entry)
+              .filter((e) => e.text),
+          }));
+          groups.push({
+            title: 'يُراعى ولا يُذكر في الدرس',
+            entries: filled.filter((it) => it.meta.c === 'avoid').map(entry),
+          });
+          return groups.filter((g) => g.entries.length);
+        },
+        buildText() {
+          const lines = base.buildText.call(this).split('\r\n');
+          const plan = [];
+          this.plan().forEach((g) => {
+            plan.push(`${g.title}:`);
+            g.entries.forEach((e) => plan.push(`• ${e.label} (${e.value}): ${e.text}`));
+          });
+          if (plan.length) lines.splice(2, 0, '', 'خطة التعليم:', ...plan);
+          return lines.join('\r\n');
+        },
+        fileName() { return base.fileName.call(this).replace(/^ملف الطالب/, 'بروفايل الطالب'); },
+      };
+    }
+  </script>
+  <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.14.1/dist/cdn.min.js"></script>
+</head>
+<body class="bg-paper text-ink font-body text-xl leading-relaxed" x-data="studentProfile()">
+  <header class="max-w-3xl mx-auto px-4 pt-8 pb-4">
+    <p class="font-kufi text-base text-mushaf">مبادرة صناعة النخبة · تكليف ملف البيانات وتكليف البروفايل</p>
+    <h1 x-ref="title" tabindex="-1" class="font-kufi text-4xl font-bold mt-2">بروفايل الطالب</h1>
+    <p class="mt-3">
+      ليس المهم أن تعرف كل شيء عن الطالب في اليوم الأول، بل أن تجمع المعلومة المناسبة في الوقت المناسب،
+      وتوظفها في المكان المناسب.
+    </p>
+    <ul class="mt-3 space-y-1 list-disc pr-6">
+      <li><strong>ما المعلومات؟</strong> بنود ورشة جمع البيانات كلها (<span x-text="items.length"></span> بنداً)،
+        منها <span x-text="countOf((m) => m.p === 'Must')"></span> لا بد منها (Must)، والباقي ينبغي معرفته (Should) أو يحسن (Could).</li>
+      <li><strong>متى نجمعها؟</strong> على ثلاث مراحل: بداية التعرف، ثم بعد علاقة آمنة، ثم الثقة الكاملة؛ والصفحة مرتبة عليها.</li>
+      <li><strong>كيف نحصل عليها؟</strong> لكل بند مصدره (الطالب، ولي الأمر، الإشراف) وطريقته (مباشرة، غير مباشرة، استنتاجية)؛ ويُسأل الإشراف قبل الطالب تجنباً للإحراج.</li>
+      <li><strong>كيف نوظفها؟</strong> تحت كل بند ما يغيّره في المعلم أو المحتوى أو الطالب؛ وما تملؤه يصنع «خطة تعليمه» في آخر الصفحة.</li>
+    </ul>
+    <p class="mt-3 text-muted">
+      التكليف الأول: يمكنني توظيفها <span x-text="countOf((m) => m.c === 'use')"></span>،
+      ولا أعرف كيف أوظفها <span x-text="countOf((m) => m.c === 'unsure')"></span>،
+      وسأتجنب توظيفها <span x-text="countOf((m) => m.c === 'avoid')"></span>.
+      والبنود الحساسة في المرحلة الثالثة لا يُسأل عنها؛ فالخصوصية قبل الفضول.
+    </p>
+    <p class="mt-2 text-muted">
+      البروفايل يكبر مع الطالب: يُحفظ أول تسجيل صوتي له ويُقارن بآخر تسجيل دورياً، ويُنزَّل الملف ثم يُفتح بزر «فتح ملف» ليُكمل.
+      ولا يُرسل شيء مما تكتبه إلى أي مكان. وأصل البنود <a href="index.html" class="text-mushaf underline">نموذج ملف الطالب من الورشة</a>.
+    </p>
+    <button type="button" @click="toggleAll()" x-text="allOpen() ? 'طي المراحل كلها' : 'فتح المراحل كلها'"
+            class="font-kufi mt-4 rounded border-2 border-mushaf text-mushaf px-4 py-2 hover:bg-wash"></button>
+  </header>
+
+  <main class="max-w-3xl mx-auto px-4 pb-32">
+    <template x-for="st in stages" :key="st.id">
+      <section class="border-t border-rule py-2">
+        <h2 class="font-kufi text-2xl">
+          <button type="button" :id="`${st.id}-button`"
+                  class="w-full flex items-baseline justify-between gap-4 py-3 text-right hover:text-mushaf"
+                  :aria-expanded="open[st.id] ? 'true' : 'false'" :aria-controls="`${st.id}-panel`"
+                  @click="open[st.id] = !open[st.id]">
+            <span><span x-text="`المرحلة ${st.number}: ${st.title}`"></span><span class="sr-only">،</span></span>
+            <span class="font-body text-lg text-muted shrink-0" x-text="`${stageFilled(st)} من ${st.items.length}`"></span>
+          </button>
+        </h2>
+        <div :id="`${st.id}-panel`" x-show="open[st.id]" x-cloak class="pb-6">
+          <p class="text-muted" x-text="st.hint"></p>
+          <template x-for="g in st.groups" :key="g.p">
+            <div class="mt-5">
+              <h3 class="font-kufi text-xl text-mushaf" x-text="`${g.p}: ${priorityName(g.p)} (${g.items.length})`"></h3>
+              <div class="mt-3 space-y-6">
+                <template x-for="it in g.items" :key="it.key">
+                  <div class="border-r-4 border-rule pr-3">
+                    <p x-show="it.meta.t === 3" class="font-kufi text-base text-ochre">حساس: بالملاحظة لا بالسؤال</p>
+                    <template x-if="it.kind === 'text' || it.kind === 'number'">
+                      <div>
+                        <label :for="it.key" class="block font-semibold" x-text="it.label"></label>
+                        <p x-show="it.hint" :id="`${it.key}_hint`" class="text-base text-muted" x-text="it.hint"></p>
+                        <input :id="it.key" type="text" :inputmode="it.kind === 'number' ? 'numeric' : null"
+                               :aria-describedby="(it.hint ? `${it.key}_hint ` : '') + `${it.key}_meta`" x-model="v[it.key]"
+                               class="mt-1 w-full rounded border border-muted bg-white px-3 py-2 text-xl">
+                      </div>
+                    </template>
+                    <template x-if="it.kind === 'one'">
+                      <div>
+                        <label :for="it.key" class="block font-semibold" x-text="it.label"></label>
+                        <p x-show="it.hint" :id="`${it.key}_hint`" class="text-base text-muted" x-text="it.hint"></p>
+                        <select :id="it.key" x-model="v[it.key]"
+                                :aria-describedby="(it.hint ? `${it.key}_hint ` : '') + `${it.key}_meta`"
+                                class="mt-1 w-full rounded border border-muted bg-white px-3 py-2 text-xl">
+                          <option value="">لم يُحدَّد</option>
+                          <template x-for="opt in it.one" :key="opt">
+                            <option :value="opt" x-text="opt"></option>
+                          </template>
+                        </select>
+                      </div>
+                    </template>
+                    <template x-if="it.kind === 'many'">
+                      <fieldset :aria-describedby="`${it.key}_meta`">
+                        <legend class="font-semibold" x-text="it.label"></legend>
+                        <div class="mt-1 flex flex-wrap gap-x-6 gap-y-2">
+                          <template x-for="opt in it.many" :key="opt">
+                            <label class="inline-flex items-center gap-2">
+                              <input type="checkbox" :value="opt" x-model="v[it.key]">
+                              <span x-text="opt"></span>
+                            </label>
+                          </template>
+                        </div>
+                      </fieldset>
+                    </template>
+                    <p :id="`${it.key}_meta`" class="mt-1 text-base text-muted" x-text="metaText(it)"></p>
+                    <p x-show="it.meta.why" class="text-base text-muted" x-text="it.meta.why"></p>
+                    <p class="mt-1 text-lg">
+                      <span class="font-semibold" x-text="useLabel(it)"></span> <span x-text="it.meta.use"></span>
+                    </p>
+                    <ul x-show="tipList(it).length" class="mt-1 text-lg list-disc pr-6">
+                      <template x-for="tip in tipList(it)" :key="tip.value">
+                        <li><span class="font-semibold" x-text="`${tip.value}:`"></span> <span x-text="tip.text"></span></li>
+                      </template>
+                    </ul>
+                  </div>
+                </template>
+              </div>
+            </div>
+          </template>
+        </div>
+      </section>
+    </template>
+
+    <section class="border-t border-rule py-2">
+      <h2 class="font-kufi text-2xl">
+        <button type="button" id="notes-button"
+                class="w-full flex items-baseline justify-between gap-4 py-3 text-right hover:text-mushaf"
+                :aria-expanded="open.notes ? 'true' : 'false'" aria-controls="notes-panel"
+                @click="open.notes = !open.notes">ملاحظات أقسام الورشة</button>
+      </h2>
+      <div id="notes-panel" x-show="open.notes" x-cloak class="pb-6 space-y-5">
+        <p class="text-muted">لما لا تسعه البنود، مرتبة على أقسام الورشة الاثني عشر.</p>
+        <template x-for="s in sections" :key="s.id">
+          <div>
+            <label :for="`${s.id}_notes`" class="block font-semibold" x-text="`ملاحظات القسم: ${s.title}`"></label>
+            <textarea :id="`${s.id}_notes`" rows="2" x-model="v[`${s.id}_notes`]"
+                      class="mt-1 w-full rounded border border-muted bg-white px-3 py-2 text-xl"></textarea>
+          </div>
+        </template>
+      </div>
+    </section>
+
+    <section class="border-t-4 border-mushaf mt-4 pt-4" aria-labelledby="plan-title">
+      <h2 id="plan-title" class="font-kufi text-3xl">خطة تعليمه</h2>
+      <p class="mt-2 text-muted">«الآن أعرف كيف أعلّمه»: تُبنى مما ملأته، وتتغير كلما أضفت.</p>
+      <p class="mt-3" x-show="mustItems().some((it) => isFilled(it))">
+        <span class="font-semibold"
+              x-text="`ما لا بد منه (${mustItems().filter((it) => isFilled(it)).length} من ${mustItems().length}):`"></span>
+        <span x-text="mustItems().filter((it) => isFilled(it)).map((it) => `${it.label}: ${mainText(it)}`).join('؛ ')"></span>
+      </p>
+      <p class="mt-3" x-show="!plan().length">املأ ما تعرفه عن الطالب، فتظهر هنا خطة تعليمه.</p>
+      <template x-for="g in plan()" :key="g.title">
+        <div class="mt-4">
+          <h3 class="font-kufi text-xl text-mushaf" x-text="g.title"></h3>
+          <ul class="mt-2 space-y-2 list-disc pr-6">
+            <template x-for="e in g.entries" :key="e.key">
+              <li><span class="font-semibold" x-text="`${e.label} (${e.value}):`"></span> <span x-text="e.text"></span></li>
+            </template>
+          </ul>
+        </div>
+      </template>
+    </section>
+  </main>
+
+  <div class="fixed bottom-0 inset-x-0 bg-mushafdark text-white">
+    <div class="max-w-3xl mx-auto px-4 py-3 flex flex-wrap items-center gap-3">
+      <button type="button" @click="download()"
+              class="font-kufi rounded bg-white text-mushafdark px-4 py-2 font-bold hover:bg-wash">تنزيل الملف</button>
+      <button type="button" @click="pickFile()"
+              class="font-kufi rounded border-2 border-white px-4 py-2 hover:bg-mushaf">فتح ملف</button>
+      <input type="file" accept=".txt,text/plain" x-ref="file" @change="openFile($event)"
+             class="hidden" tabindex="-1" aria-hidden="true">
+      <button type="button" @click="copy()"
+              class="font-kufi rounded border-2 border-white px-4 py-2 hover:bg-mushaf">نسخ النص</button>
+      <button type="button" @click="clearAll()"
+              class="font-kufi rounded border-2 border-white px-4 py-2 hover:bg-mushaf">تفريغ النموذج</button>
+      <p role="status" aria-live="polite" class="text-lg" x-text="status"></p>
+    </div>
+  </div>
+</body>
+</html>

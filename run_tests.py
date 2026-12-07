@@ -223,6 +223,94 @@ def run(page, failures):
     mobile.close()
 
 
+def run_profile(page, workshop_url, failures):
+    problems = page.evaluate("""() => {
+          const out = [];
+          SECTIONS.forEach((s, si) => s.items.forEach((raw, ii) => {
+            const key = `f${si + 1}_${ii + 1}`;
+            const meta = PROFILE[key];
+            if (!meta) { out.push(`${key} has no profile data`); return; }
+            const options = raw.one || raw.many || [];
+            Object.keys(meta.tips).forEach((t) => {
+              if (!options.includes(t)) out.push(`${key} tip «${t}» is not an option`);
+            });
+            if (!STAGES[meta.t - 1] || !PRIORITIES.includes(meta.p) || !CLASSES[meta.c])
+              out.push(`${key} has a bad stage, priority or class`);
+          }));
+          return out;
+        }""")
+    check(not problems, f"profile data matches the items {problems[:3]}", failures)
+    header = page.locator("header").inner_text()
+    check(
+        "منها 20 لا بد منها" in header
+        and "يمكنني توظيفها 119" in header
+        and "لا أعرف كيف أوظفها 3" in header
+        and "سأتجنب توظيفها 2" in header,
+        "header counts Must items and assignment 1 classes",
+        failures,
+    )
+    buttons = page.locator("h2 button")
+    check(buttons.count() == 4, "three stages and the notes panel", failures)
+    totals = [
+        int(buttons.nth(i).inner_text().split("من")[-1].strip()) for i in range(3)
+    ]
+    check(sum(totals) == 124, f"stages hold every item {totals}", failures)
+    check(
+        page.locator("#f2_3").get_attribute("aria-describedby")
+        == "f2_3_hint f2_3_meta",
+        "fields are described by their hint and assignment data",
+        failures,
+    )
+
+    page.get_by_role("button", name="فتح المراحل كلها").click()
+    settles(page.locator("#t3-panel"), "visible")
+    page.locator("#f1_1").fill("آدم")
+    page.locator("#f5_7").fill("10")
+    page.get_by_role("group", name="نمط التعلم").get_by_label("حركي").check()
+    page.locator("#f10_7").select_option("منفصلة")
+    page.locator("#f4_9").select_option("منخفض")
+    page.locator("#f5_3").select_option("متوسط")
+    plan = page.locator("section[aria-labelledby=plan-title]").inner_text()
+    check(
+        "(حركي): أدوات ملموسة" in plan
+        and "تُتجنب الأمثلة المحرجة" in plan
+        and "يُراعى ولا يُذكر في الدرس" in plan
+        and "سرعة الفهم" not in plan
+        and "ما لا بد منه (2 من 20)" in plan,
+        "the teaching plan follows the chosen values",
+        failures,
+    )
+
+    with page.expect_download() as info:
+        page.get_by_role("button", name="تنزيل الملف").click()
+    download = info.value
+    text = Path(download.path()).read_bytes().decode("utf-8-sig")
+    check(
+        download.suggested_filename == "بروفايل الطالب - آدم.txt"
+        and "خطة التعليم:" in text
+        and "• نمط التعلم (حركي): أدوات ملموسة" in text
+        and "- نمط التعلم: حركي" in text,
+        "the profile file holds the plan and the values",
+        failures,
+    )
+
+    for url, name in ((page.url, "profile"), (workshop_url, "workshop")):
+        other = page.context.browser.new_page()
+        other.goto(url)
+        other.wait_for_selector("h2 button")
+        other.locator("input[type=file]").set_input_files(download.path())
+        other.wait_for_timeout(300)
+        status = other.get_by_role("status").inner_text()
+        check(
+            other.locator("#f10_7").input_value() == "منفصلة"
+            and "لم تُقرأ" not in status
+            and "نُقلت" not in status,
+            f"a profile file opens cleanly in the {name} page",
+            failures,
+        )
+        other.close()
+
+
 def take_screenshots(browser, url, folder):
     folder.mkdir(parents=True, exist_ok=True)
     for name, width in (("desktop", 1280), ("mobile", 390)):
@@ -256,6 +344,11 @@ def main():
             page.goto(url)
             page.wait_for_selector("h2 button")
             run(page, failures)
+            print("\nprofile.html")
+            profile_page = browser.new_page(accept_downloads=True)
+            profile_page.goto(url.rsplit("/", 1)[0] + "/profile.html")
+            profile_page.wait_for_selector("h2 button")
+            run_profile(profile_page, url, failures)
             if args.screenshots:
                 take_screenshots(browser, url, args.screenshots)
             browser.close()
