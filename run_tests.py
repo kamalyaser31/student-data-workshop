@@ -310,6 +310,21 @@ def run_profile(page, workshop_url, failures):
         )
         other.close()
 
+    sample = page.context.browser.new_page()
+    sample.goto(page.url)
+    sample.wait_for_selector("h2 button")
+    sample.get_by_role("button", name="عرض مثال: ملف آدم").click()
+    sample.wait_for_timeout(300)
+    plan = sample.locator("section[aria-labelledby=plan-title]").inner_text()
+    check(
+        "Minecraft" in plan
+        and "قياس أثر النشاط" in plan
+        and sample.evaluate("document.activeElement.id") == "plan-title",
+        "the Adam sample fills the plan and moves focus to it",
+        failures,
+    )
+    sample.close()
+
     mobile = page.context.browser.new_page(viewport={"width": 390, "height": 800})
     mobile.goto(page.url)
     mobile.wait_for_selector("h2 button")

@@ -38,6 +38,15 @@
       { area: 'المحتوى', title: 'في المحتوى: عمق الشرح وأدواته' },
       { area: 'الطالب', title: 'في الطالب: نشاطه في الحصة وواجبه خارجها' },
     ];
+    // Adam's profile from lecture 10, so a first visitor sees the plan at work.
+    const ADAM = {
+      f1_1: 'آدم', f1_4: '8', f1_5: 'ذكر', f1_7: 'كندا', f1_10: 'الإنجليزية', f2_1: 'متوسط', f2_6: '1',
+      f4_4: 'المنشاوي', f4_12: 'مرتفع', f5_7: '10', f6_7: 'مرتفع', f7_3: 'مرتفع', f8_1: ['خجول'],
+      f8_3: 'مرتفع', f8_6: ['المدح'], f8_7: ['النقد', 'المقارنة'], f9_4: 'Minecraft', f9_5: ['إلكترونية'],
+      f9_7: 'الأخضر', f9_13: 'القصص', f10_4: 'متوسط', f10_6: 'الأب', f11_5: 'أن يصبح إماماً',
+    };
+    const MEASURE = 'قياس أثر النشاط: يُنظر في تفاعل الطالب وتركيزه أثناءه، وفيما بقي منه في الحصة التالية؛ '
+      + 'فما نجح يُكرَّر، وما لم ينجح يُدوَّن في ملاحظات القسم ويُغيَّر، فقد ينجح نشاط مع طالب ولا ينجح مع غيره.';
     const PRIORITY_NAMES = { Must: 'لا بد منها', Should: 'ينبغي معرفتها', Could: 'يحسن معرفتها' };
     const STAGE_HINTS = [
       'من الإشراف وولي الأمر عند التسجيل، أو بسؤال مباشر وملاحظة في الحصص الأولى.',
@@ -117,8 +126,16 @@
             plan.push(`${g.title}:`);
             g.entries.forEach((e) => plan.push(`• ${e.label} (${e.value}): ${e.text}`));
           });
-          if (plan.length) lines.splice(2, 0, '', 'خطة التعليم:', ...plan);
+          if (plan.length) lines.splice(2, 0, '', 'خطة التعليم:', ...plan, MEASURE);
           return lines.join('\r\n');
+        },
+        measure: MEASURE,
+        showSample() {
+          if (this.anyFilled() && !confirm('في النموذج بيانات؛ أتستبدل بها مثال آدم؟')) return;
+          const fresh = Object.fromEntries(Object.entries(this.v).map(([k, x]) => [k, Array.isArray(x) ? [] : '']));
+          this.v = { ...fresh, ...JSON.parse(JSON.stringify(ADAM)) };
+          this.announce('مُلئ مثال آدم من المحاضرة 10؛ وخطة تعليمه في آخر الصفحة.');
+          this.$nextTick(() => document.getElementById('plan-title').focus());
         },
         fileName() { return base.fileName.call(this).replace(/^ملف الطالب/, 'بروفايل الطالب'); },
       };
@@ -153,6 +170,8 @@
     </p>
     <button type="button" @click="toggleAll()" x-text="allOpen() ? 'طي المراحل كلها' : 'فتح المراحل كلها'"
             class="font-kufi mt-4 rounded border-2 border-mushaf text-mushaf px-4 py-2 hover:bg-wash"></button>
+    <button type="button" @click="showSample()"
+            class="font-kufi mt-4 rounded border-2 border-mushaf text-mushaf px-4 py-2 hover:bg-wash">عرض مثال: ملف آدم</button>
   </header>
 
   <main class="max-w-3xl mx-auto px-4 pb-48">
@@ -251,7 +270,7 @@
     </section>
 
     <section class="border-t-4 border-mushaf mt-4 pt-4" aria-labelledby="plan-title">
-      <h2 id="plan-title" class="font-kufi text-3xl">خطة تعليمه</h2>
+      <h2 id="plan-title" tabindex="-1" class="font-kufi text-3xl">خطة تعليمه</h2>
       <p class="mt-2 text-muted">«الآن أعرف كيف أعلّمه»: تُبنى مما ملأته، وتتغير كلما أضفت.</p>
       <p class="mt-3" x-show="mustItems().some((it) => isFilled(it))">
         <span class="font-semibold"
@@ -269,6 +288,7 @@
           </ul>
         </div>
       </template>
+      <p class="mt-4" x-text="measure"></p>
     </section>
   </main>
 
