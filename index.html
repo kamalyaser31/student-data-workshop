@@ -23,17 +23,33 @@
     };
   </script>
   <style>
+    :root {
+      --color-paper: #F6F8F7;
+      --color-ink: #16302D;
+      --color-mushaf: #0E5B55;
+      --color-mushafdark: #0A4440;
+      --color-ochre: #8A5A12;
+      --color-focus-dark: #F4D08A;
+    }
     [x-cloak] { display: none !important; }
-    :focus-visible { outline: 3px solid #8A5A12; outline-offset: 3px; }
-    input[type=checkbox] { accent-color: #0E5B55; width: 1.15rem; height: 1.15rem; }
-    /* Keep focused fields clear of the fixed bottom bar. */
-    html { scroll-padding-bottom: 11rem; scroll-padding-top: 1rem; }
+    h1, h2, h3 { text-wrap: balance; }
+    a, button, label { touch-action: manipulation; }
+    :focus-visible { outline: 3px solid var(--color-ochre); outline-offset: 3px; border-radius: 0.25rem; }
+    .bottom-bar :focus-visible { outline-color: var(--color-focus-dark); }
+    input[type=checkbox] { accent-color: var(--color-mushaf); width: 1.25rem; height: 1.25rem; cursor: pointer; }
+    /* Keep focused fields clear of the fixed bottom bar across mobile and desktop. */
+    html { scroll-padding-bottom: 14rem; scroll-padding-top: 1rem; }
+    @media (min-width: 640px) { html { scroll-padding-bottom: 8rem; } }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { transition-duration: 0.01ms !important; }
+    }
   </style>
   <script src="items.js"></script>
   <script src="form.js"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.14.1/dist/cdn.min.js"></script>
 </head>
 <body class="bg-paper text-ink font-body text-xl leading-relaxed" x-data="studentForm()">
+  <a href="#main-content" class="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:right-3 focus:z-50 focus:inline-flex focus:items-center focus:min-h-[44px] focus:bg-mushafdark focus:text-white focus:px-4 focus:py-2 focus:rounded-lg focus:font-kufi focus:text-base">انتقل إلى المحتوى</a>
   <header class="max-w-3xl mx-auto px-4 pt-8 pb-4">
     <p class="font-kufi text-base text-mushaf">مبادرة صناعة النخبة · ورشة مهارة جمع البيانات وتحليلها</p>
     <h1 x-ref="title" tabindex="-1" class="font-kufi text-4xl font-bold mt-2">ملف الطالب</h1>
@@ -45,19 +61,22 @@
       وافتحه بزر «فتح ملف» متى أردت الإكمال.
     </p>
     <button type="button" @click="toggleAll()" x-text="allOpen() ? 'طي الأقسام كلها' : 'فتح الأقسام كلها'"
-            class="font-kufi mt-4 rounded border-2 border-mushaf text-mushaf px-4 py-2 hover:bg-wash"></button>
+            class="font-kufi mt-4 cursor-pointer min-h-[44px] rounded border-2 border-mushaf text-mushaf px-4 py-2 hover:bg-wash transition-colors duration-150"></button>
 
   </header>
 
-  <main class="max-w-3xl mx-auto px-4 pb-32">
+  <main id="main-content" tabindex="-1" class="max-w-3xl mx-auto px-4 pb-52 sm:pb-32">
     <template x-for="s in sections" :key="s.id">
       <section class="border-t border-rule py-2">
         <h2 class="font-kufi text-2xl">
           <button type="button" :id="`${s.id}-button`"
-                  class="w-full flex items-baseline justify-between gap-4 py-3 text-right hover:text-mushaf"
+                  class="w-full cursor-pointer min-h-[44px] flex items-center justify-between gap-4 py-3 text-right hover:text-mushaf transition-colors duration-150"
                   :aria-expanded="open[s.id] ? 'true' : 'false'" :aria-controls="`${s.id}-panel`"
                   @click="open[s.id] = !open[s.id]">
-            <span><span x-text="`${s.number}. ${s.title}`"></span><span class="sr-only">،</span></span>
+            <span class="inline-flex items-center gap-2">
+              <svg aria-hidden="true" class="w-5 h-5 shrink-0 text-mushaf transition-transform duration-150" :class="open[s.id] ? 'rotate-180' : ''" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 7.5L10 12.5L15 7.5"/></svg>
+              <span><span x-text="`${s.number}. ${s.title}`"></span><span class="sr-only">،</span></span>
+            </span>
             <span class="font-body text-lg text-muted shrink-0"
                   x-text="`${filledCount(s)} من ${s.items.length}${notesText(s) ? '، وفيه ملاحظات' : ''}`"></span>
           </button>
@@ -91,9 +110,9 @@
               <template x-if="it.kind === 'many'">
                 <fieldset>
                   <legend class="font-semibold" x-text="it.label"></legend>
-                  <div class="mt-1 flex flex-wrap gap-x-6 gap-y-2">
+                  <div class="mt-1 flex flex-wrap gap-x-5 gap-y-1">
                     <template x-for="opt in it.many" :key="opt">
-                      <label class="inline-flex items-center gap-2">
+                      <label class="inline-flex items-center gap-2.5 min-h-[44px] py-1.5 cursor-pointer">
                         <input type="checkbox" :value="opt" x-model="v[it.key]">
                         <span x-text="opt"></span>
                       </label>
@@ -114,19 +133,19 @@
     </template>
   </main>
 
-  <div class="fixed bottom-0 inset-x-0 bg-mushafdark text-white">
-    <div class="max-w-3xl mx-auto px-4 py-3 flex flex-wrap items-center gap-3">
+  <div class="bottom-bar fixed bottom-0 inset-x-0 bg-mushafdark text-white border-t border-white/15 shadow-lg">
+    <div class="max-w-3xl mx-auto px-4 py-2.5 grid grid-cols-2 sm:flex sm:flex-wrap sm:items-center gap-2 sm:gap-3">
       <button type="button" @click="download()"
-              class="font-kufi rounded bg-white text-mushafdark px-4 py-2 font-bold hover:bg-wash">تنزيل الملف</button>
+              class="font-kufi cursor-pointer min-h-[44px] rounded bg-white text-mushafdark px-3.5 py-2 text-base sm:text-lg font-bold hover:bg-wash transition-colors duration-150">تنزيل الملف</button>
       <button type="button" @click="pickFile()"
-              class="font-kufi rounded border-2 border-white px-4 py-2 hover:bg-mushaf">فتح ملف</button>
+              class="font-kufi cursor-pointer min-h-[44px] rounded border-2 border-white px-3.5 py-2 text-base sm:text-lg hover:bg-mushaf transition-colors duration-150">فتح ملف</button>
       <input type="file" accept=".txt,text/plain" x-ref="file" @change="openFile($event)"
              class="hidden" tabindex="-1" aria-hidden="true">
       <button type="button" @click="copy()"
-              class="font-kufi rounded border-2 border-white px-4 py-2 hover:bg-mushaf">نسخ النص</button>
+              class="font-kufi cursor-pointer min-h-[44px] rounded border-2 border-white px-3.5 py-2 text-base sm:text-lg hover:bg-mushaf transition-colors duration-150">نسخ النص</button>
       <button type="button" @click="clearAll()"
-              class="font-kufi rounded border-2 border-white px-4 py-2 hover:bg-mushaf">تفريغ النموذج</button>
-      <p role="status" aria-live="polite" class="text-lg" x-text="status"></p>
+              class="font-kufi cursor-pointer min-h-[44px] sm:mr-auto rounded border-2 border-amber-200/80 text-amber-100 px-3.5 py-2 text-base sm:text-lg hover:bg-amber-900/50 transition-colors duration-150">تفريغ النموذج</button>
+      <p role="status" aria-live="polite" class="col-span-2 sm:basis-full text-base leading-snug empty:hidden" x-text="status"></p>
     </div>
   </div>
 </body>
